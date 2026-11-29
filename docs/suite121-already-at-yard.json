@@ -1,7 +1,7 @@
 {
   "task": "End shift when already at yard/shop",
   "date": "2026-11-26",
-  "scope": "S24 build and device test; Fold untouched. No signed-record changes.",
+  "scope": "S24 build/device pass and subsequent Fold in-place installation. Fold real shift-end test pending. No signed-record changes.",
   "behavior": [
     "Already at yard/shop records a durable current-shift arrival and opens the governed post-trip without depart_return.",
     "Shift remains active until final paperwork/mileage submit, JSA and unfinished-job guards.",
@@ -16,7 +16,7 @@
     "etcMotionRegression": 44,
     "native": "PASS: current-period post-trip accepted, final modal showed verified Post-Trip and no RETURN DRIVE row, driver completed final sign-off. Off-shift Home shows Start Shift.",
     "backendLive": "Only closeDriverShift deployed; ACTIVE; downloaded adapter, core and unfinished-job guard byte-match 2feb4e36f2def1455f0c1d9f571b33a5d06ae60b.",
-    "fold": "Not operated or installed for this task."
+    "fold": "Installed verified121 APK over120 in place; independent dumpsys121 on both phones. Real Already at yard/shop shift-end test pending Mike completing work November29. Installation is not a Fold shift-flow pass."
   },
   "reconciliation": {
     "remoteSurvey": "All remote branches freshly fetched and inspected; no new desktop feature commits since last reconciled source. Historical suite-etc-start-hos branch is divergent older recovery history, not release source; preserve current replacement implementations.",
@@ -43,9 +43,10 @@
     "signingSha256": "a7d1b6fb35c848239ccdc52e0e1c36be9a96b0786ff5628fa9b98bae80fa6aa6",
     "artifact": "C:\\dev\\release-artifacts\\suite-121-cc546d8\\com.wellbuilt.suite-vc121.apk",
     "apkSha256": "66eac0c9662b7fc1f1b11933fff9c452075db21583949f44f120535873b0f663",
-    "completedAt": "2026-11-27T00:39:29.610Z",
+    "completedAt": "2026-11-27T00:39:29.61Z",
     "installed": [
-      "S24"
+      "S24",
+      "Fold"
     ]
   },
   "devicePass": {
@@ -72,5 +73,16 @@
       "scope": "Firebase completion digests present; full report cloud query returned no matching copies. Local signed phases verified by read-only UI inspection, not claimed as cloud-uploaded or independently byte-hashed."
     },
     "actions": "Read-only Firebase verification and local report viewing only. No signatures, inspections or history edited; no printing; Fold untouched."
+  },
+  "foldInstallation": {
+    "apkSha256": "66eac0c9662b7fc1f1b11933fff9c452075db21583949f44f120535873b0f663",
+    "preserved": "No app launch, job operation, shift history or signed inspection changes. Both phones remain121.",
+    "previousVersion": 120,
+    "method": "adb install -r",
+    "sourceCommit": "cc546d85c5c87d0ce60d6cb704db7daf9669623e",
+    "date": "2026-11-29",
+    "versionCode": 121,
+    "pending": "Mike will test real shift-end flow after work; no completed Fold behavior test claimed.",
+    "result": "Success; independent package readback121"
   }
 }
