@@ -125,17 +125,17 @@ test('an enabled clone routes one field-test call and rejects signer or creator 
     etcPackageName: FIELD_PACKAGE,
     etcCertSha256: CERT,
   });
-  assert.equal(planEtcProviderCall({ ...target, etcCertSha256: null }).reason, 'signing_unverified');
-  assert.equal(planEtcProviderCall({ ...target, etcPackageName: null }).reason, 'signing_unverified');
-  assert.equal(planEtcProviderCall({ ...target, authority: '' }).reason, 'signing_unverified');
-  assert.equal(planEtcProviderCall(target, { expectedPackage: 'com.wellbuilt.electronictimecard' }).reason, 'package_mismatch');
-  assert.equal(planEtcProviderCall(target, { expectedCertSha256: 'ab'.repeat(32) }).reason, 'package_mismatch');
-  assert.equal(planEtcProviderCall(target, { signatureMatches: false }).reason, 'package_mismatch');
-  assert.equal(planEtcProviderCall(target, {
+  assert.equal((planEtcProviderCall({ ...target, etcCertSha256: null }) as { reason: string }).reason, 'signing_unverified');
+  assert.equal((planEtcProviderCall({ ...target, etcPackageName: null }) as { reason: string }).reason, 'signing_unverified');
+  assert.equal((planEtcProviderCall({ ...target, authority: '' }) as { reason: string }).reason, 'signing_unverified');
+  assert.equal((planEtcProviderCall(target, { expectedPackage: 'com.wellbuilt.electronictimecard' }) as { reason: string }).reason, 'package_mismatch');
+  assert.equal((planEtcProviderCall(target, { expectedCertSha256: 'ab'.repeat(32) }) as { reason: string }).reason, 'package_mismatch');
+  assert.equal((planEtcProviderCall(target, { signatureMatches: false }) as { reason: string }).reason, 'package_mismatch');
+  assert.equal((planEtcProviderCall(target, {
     method: 'prepareStart',
     creatorPackage: 'com.wellbuilt.electronictimecard',
     signatureMatches: true,
-  }).reason, 'pending_intent_creator_mismatch');
+  }) as { reason: string }).reason, 'pending_intent_creator_mismatch');
   const identity = identityForTarget(target);
   assert.equal(identity.verified, true);
   assert.equal(identity.etcPackageName, FIELD_PACKAGE);
