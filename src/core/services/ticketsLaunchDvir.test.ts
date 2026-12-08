@@ -100,9 +100,27 @@ describe('shift DVIR stays on the shift actions', () => {
     const row = read('../ui/shared/ActionCardRow.tsx');
 
     // 1. The handoff happens at Mark Arrived, not at confirm.
-    assert.ok(row.includes('onArrived={handleMarkArrived}'), 'Mark Arrived drives the handoff');
+    const ast = ts.createSourceFile('ActionCardRow.tsx', row, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    let arrivalHandler: ts.Expression | undefined;
+    function findArrivalHandler(node: ts.Node) {
+      if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(ast) === 'EnRouteYardCard') {
+        const attribute = node.attributes.properties.find(p => ts.isJsxAttribute(p) && p.name.getText(ast) === 'onArrived');
+        if (attribute && ts.isJsxAttribute(attribute) && attribute.initializer && ts.isJsxExpression(attribute.initializer)) {
+          arrivalHandler = attribute.initializer.expression;
+        }
+      }
+      ts.forEachChild(node, findArrivalHandler);
+    }
+    findArrivalHandler(ast);
+    assert.ok(arrivalHandler, 'Mark Arrived drives the handoff');
+    const calls: unknown[][] = [], exports: { arrive?: (...args: unknown[]) => void } = {};
+    runInNewContext(ts.transpileModule('exports.arrive = ' + arrivalHandler.getText(ast), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+    }).outputText, { exports, handleMarkArrived: (...args: unknown[]) => calls.push(args) });
+    exports.arrive!({ nativeEvent: { timestamp: 1 } });
+    assert.deepEqual(calls, [[]], 'Arrival calls the governed handler once without treating a press event as an end mode');
     const markArrived = row.slice(row.indexOf('const handleMarkArrived'));
-    assert.ok(markArrived.indexOf('coordinator.markArrived(gate)') > -1);
+    assert.ok(markArrived.indexOf('coordinator.markArrived(gate, { endMode })') > -1);
     // Mark Arrived must never close the shift.
     assert.ok(
       markArrived.slice(0, markArrived.indexOf('const handleShiftPress')) .indexOf('onArrived(') === -1,
@@ -115,7 +133,7 @@ describe('shift DVIR stays on the shift actions', () => {
     const close = arrival.indexOf('close: async (m) => (await onArrived(m)) !== false');
     assert.ok(finalize > -1, 'the final submit goes through finalizeArrival');
     assert.ok(close > finalize, 'the close is the callback finalizeArrival invokes');
-    assert.match(arrival, /if \(!result\.ok\) \{[\s\S]*return;/, 'a blocked submit keeps the modal');
+    assert.match(arrival, /if \(!result\.ok\) \{[\s\S]*return false;/, 'a blocked submit keeps the modal and permits a deliberate retry');
 
     // 3. finalizeArrival itself requires a verified Post-Trip receipt.
     const coordinator = read('services/dvirGate/arrivalCoordinator.ts');

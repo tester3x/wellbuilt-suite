@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-07",
+  "owner": "01a24481-630a-73d2-9052-6738ae2bf78c",
+  "worker": "Delegated sole Suite writer /root/android_build_delta_audit",
+  "checkout": "C:/dev/TicketTimeExpo/tmp/suite-equipment-entry-20261012",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "package": "com.wellbuilt.suite",
+  "versionCode": 122,
+  "versionName": "1.0.0",
+  "runtimeBase": "3d245da83141cfc6af56c6092397ee2b8edb1814",
+  "previousBuiltSource": "cc546d85c5c87d0ce60d6cb704db7daf9669623e",
+  "runtimeDelta": {
+    "commit": "b1dbf006b208ff2d1dee4168b1fba1cba7b264d6",
+    "file": "src/core/components/ShiftPreparation.tsx",
+    "behavior": "Existing shift-preparation banner uses the current safe-area top inset plus its original12-point padding, keeping it below system status UI.",
+    "newRuntimeEditsInThisCandidatePreparation": false
+  },
+  "testMaintenance": {
+    "file": "src/core/services/ticketsLaunchDvir.test.ts",
+    "reason": "Existing121-era source and test blobs were unchanged. Broad validation exposed a stale literal callback assertion and stale coordinator/return spelling.",
+    "preservedContract": "Execute the actual EnRouteYardCard callback: exactly one governed Mark Arrived call with no press-event end mode. Preserve assertions that arrival cannot close a shift, finalization uses the post-trip receipt and a refused submit returns false for deliberate retry.",
+    "runtimeSourceChanged": false
+  },
+  "reconciliation": {
+    "fetchedAllOriginBranchesAndTags": true,
+    "remoteRefsSurveyed": 26,
+    "desktopRef": "origin/integration/wbs-loads-and-yard-20260924",
+    "desktopHead": "1330f8a42023f57360eaf133af91fbe232797fbd",
+    "desktopUniqueCommits": 1,
+    "desktopPatchDisposition": {
+      "AppSwitcher.tsx": "Exclude any cast: laptop already uses QueryDocumentSnapshot<DocumentData> from4d424500.",
+      "SignaturePad.tsx": "Retain laptop forceDarkOn=false. Installed WebView13.16.1 supports it; desktop removes the old invalid forceDarkAllowed prop.",
+      "etcBuildTarget.test.ts": "Retain laptop rejected(plan) helper with runtime rejection assertion and discriminated-union narrowing, stronger than desktop casts.",
+      "SettingsScreen.tsx": "Already byte-identical on both refs:518a7652a2d18ae116265a0c3efd7f94eb27fc8c."
+    },
+    "wholeDesktopFilesImported": false,
+    "iOSFieldsOrSourceChanged": false,
+    "unpublishedDesktopWork": "Not observable. No active local conflict or incoming DC conflict was observed; outgoing coordination remains pending."
+  },
+  "versionEvidence": {
+    "highestPreCandidateLocalManifest": 121,
+    "highestRemoteBranchManifest": 121,
+    "highestRemoteReservation": 121,
+    "highestLocalArtifact": 121,
+    "userReportedInstalledS24AndFold": 121,
+    "easRemoteAndroidVersionReadback": 101,
+    "maximumIn150RecentEasAndroidBuilds": 99,
+    "highestApplicableEvidence": 121,
+    "requiredReservation": "android-release-v122"
+  },
+  "signing": {
+    "existingKeyCertificateVerified": true,
+    "certificateSha256": "a7d1b6fb35c848239ccdc52e0e1c36be9a96b0786ff5628fa9b98bae80fa6aa6",
+    "baselineApkSha256": "66eac0c9662b7fc1f1b11933fff9c452075db21583949f44f120535873b0f663",
+    "baselineArtifact": "C:/dev/release-artifacts/suite-121-cc546d8/com.wellbuilt.suite-vc121.apk",
+    "credentialsInGit": false
+  },
+  "checks": {
+    "coreServiceTests": { "passed": 786, "failed": 0 },
+    "typescriptNoEmit": "passed",
+    "registeredHomeReleaseRunnerTests": { "passed": 2, "failed": 0 },
+    "actualShiftArrivalModalRetryDuplicateGuard": "passed",
+    "staleShiftNoticeAndPreTripRetentionRegression": "passed",
+    "etcNativeProfile": "production authority/dispatch unchanged; manifestChanged=false",
+    "diffCheck": "passed"
+  },
+  "dispositionAtCandidatePreparation": {
+    "gradleStarted": false,
+    "built": false,
+    "installed": false,
+    "deviceAcceptance": "Not performed; S24-first acceptance remains required before Fold rollout.",
+    "cloudBuild": false,
+    "iOSBuildOrSubmission": false,
+    "deployment": false,
+    "nextStep": "After commit/push and immutable reservation verification, wait for root's local Gradle scheduling; recheck refs and exact clean source immediately before build. Record exact built source/artifact/hash separately."
+  }
+}
