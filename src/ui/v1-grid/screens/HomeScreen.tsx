@@ -25,8 +25,8 @@ export default function HomeScreen() {
   React.useEffect(() => { if (!isAuthenticated) router.replace('/'); }, [isAuthenticated]);
 
   // All hooks MUST run before any early return (logout / revalidation null user).
-  const handleArrived = useCallback(async (odometerMiles?: number) => {
-    const ok = await confirmArrival(odometerMiles);
+  const handleArrived = useCallback(async (odometerMiles?: number, reading?: import('@/core/services/shiftMileage').SuiteOdometerReading) => {
+    const ok = await confirmArrival(odometerMiles, reading);
     if (ok === false) return false;
     router.push('/day-summary');
     return true;

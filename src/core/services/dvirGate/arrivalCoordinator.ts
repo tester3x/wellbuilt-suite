@@ -164,6 +164,8 @@ export async function finalizeArrival(
   opts: {
     paperworkConfirmed: boolean;
     odometerMiles?: number;
+    endReading?: ArrivalRecord['endReading'];
+    truckSwapped?: boolean;
     close: (odometerMiles?: number) => Promise<boolean>;
     onPrefillOdometer?: (miles: number) => Promise<void> | void;
     jsaGate?: () => Promise<JsaCloseDecision>;
@@ -181,6 +183,9 @@ export async function finalizeArrival(
     odometerMiles: opts.odometerMiles,
   });
   if (!check.ok) return { ok: false, reason: check.reason, recoverable: true };
+  const withReading = (row: ArrivalRecord): ArrivalRecord => ({
+    ...row, endReading: opts.endReading, truckSwapped: opts.truckSwapped || undefined,
+  });
 
   // Evidence before closure. Deliberately after canSubmitFinal: no network trip
   // is spent while the local preconditions are still unmet.
@@ -194,12 +199,12 @@ export async function finalizeArrival(
         closed: false,
         odometerMiles: opts.odometerMiles,
       });
-      if (held.keepRecord) await writeArrivalRecord(deps.kv, held.keepRecord);
+      if (held.keepRecord) await writeArrivalRecord(deps.kv, withReading(held.keepRecord));
       return { ok: false, reason: `jsa:${decision.reason}`, recoverable: true, jsa: decision };
     }
-    return await runClose(deps, opts, record, check.odometerMiles, decision);
+    return await runClose(deps, opts, withReading(record as ArrivalRecord), check.odometerMiles, decision);
   }
-  return await runClose(deps, opts, record, check.odometerMiles, undefined);
+  return await runClose(deps, opts, withReading(record as ArrivalRecord), check.odometerMiles, undefined);
 }
 
 async function runClose(

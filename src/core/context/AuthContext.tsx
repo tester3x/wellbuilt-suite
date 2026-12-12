@@ -32,6 +32,7 @@ import { wbDiagLog } from '../services/wbDiagLog';
 import type { ShiftAuthorityUiState } from '../services/workPeriodAuthority/postLoginShiftRestoration';
 import { createGenerationClock } from '../services/workPeriodAuthority/shiftSessionGuards';
 import { classifyCloseOdometerMiles } from '../services/workPeriodAuthority/shiftSessionGuards';
+import type { SuiteOdometerReading } from '../services/shiftMileage';
 import { runReturnAbandon, createReturnAbandonLatch } from '../services/workPeriodAuthority/returnAbandonFlow';
 import { returnStateStore } from '../services/workPeriodAuthority/returnStatePersistence';
 
@@ -102,7 +103,7 @@ interface AuthContextType {
    * Returns ok:false when claim/authority refuses (caller must not launch Pre-Trip).
    * Always returns an explicit { ok } object — never void/undefined success.
    */
-  startShift: (packageId?: string) => Promise<StartShiftResult>;
+  startShift: (packageId?: string, mileage?: SuiteOdometerReading) => Promise<StartShiftResult>;
   /** The active package for this shift (set at shift start) */
   activePackageId: string | null;
   /** Full logout — clears SecureStore session. If shift is active, ends it first. */
@@ -114,7 +115,7 @@ interface AuthContextType {
    * Returns false when close is blocked (invalid odometer, close failure, etc.)
    * so the UI can keep the modal open for retry.
    */
-  confirmArrival: (odometerMiles?: number) => Promise<boolean>;
+  confirmArrival: (odometerMiles?: number, reading?: SuiteOdometerReading) => Promise<boolean>;
   /** Divert: exit "En Route — The Yard" when a new job is accepted, WITHOUT
    *  recording an arrival or closing the shift. The depart_return event stays
    *  in history (the attempt is preserved); the server shift period remains
@@ -698,7 +699,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { success: false, error: result.error || 'Invalid name or passcode' };
   }, [bumpAuthorityGeneration]);
 
-  const startShift = useCallback(async (packageId?: string): Promise<StartShiftResult> => {
+  const startShift = useCallback(async (packageId?: string, mileage?: SuiteOdometerReading): Promise<StartShiftResult> => {
     if (!user) return { ok: false, reason: 'no_user' };
     if (user.role === 'viewer') return { ok: false, reason: 'viewer_account' };
     // Single-flight: first confirm owns the operation; later taps no-op.
@@ -813,6 +814,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             driverId: user.driverId,
             activityVisible: AppState.currentState === 'active',
             identity: shippedEtcIdentity(),
+            mileage,
           });
           if (!result.ok) settled = { ok: false, reason: result.reason };
           else settled = { ok: true, etc: result.etc };
@@ -1135,7 +1137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { ok: true };
   }, [user, returningToYard]);
 
-  const confirmArrival = useCallback(async (odometerMiles?: number): Promise<boolean> => {
+  const confirmArrival = useCallback(async (odometerMiles?: number, reading?: SuiteOdometerReading): Promise<boolean> => {
     if (!user) return false;
     // Caller gate: arrival ends an OPEN shift (active, or returning-to-yard). If
     // there's no open shift there is nothing to close — skip the logout write
@@ -1208,7 +1210,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
     if (shiftEndOk) await preparedShiftJsa.endShift(periodId).catch(()=>{});
-    if (shiftEndOk) await endEtcForSuiteShift(user, periodId).catch(error => console.warn('[ETC] End remains pending:', String(error)));
+    if (shiftEndOk) await endEtcForSuiteShift(user, periodId, reading).catch(error => console.warn('[ETC] End remains pending:', String(error)));
     // NOTE: shiftId is intentionally NOT cleared here. Day Summary needs
     // it to scope the JSA query (jsa_day_status WHERE shiftId == X).
     // Real cleanup happens on full logout (logoutWithCascade / logout below).

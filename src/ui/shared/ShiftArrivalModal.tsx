@@ -20,13 +20,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, radius } from '@/core/theme';
 import { returnDriveDurationMs, type ArrivalRecord } from '@/core/services/dvirGate/arrivalFlow';
 import { useAuth } from '@/core/context/AuthContext';
-import { START_ODOMETER_KEY, readBoundStartOdometer, resolveShiftMiles } from '@/core/services/shiftMileage';
+import { START_ODOMETER_KEY, readBoundStartOdometer, readBoundStartTruck, resolveArrivalMileage, type SuiteOdometerReading } from '@/core/services/shiftMileage';
+import { loadVehicleInfo } from '@/core/services/driverProfile';
 
 interface ShiftArrivalModalProps {
   visible: boolean;
   onClose: () => void;
   /** Returning a Promise lets the modal hold its busy state until end-of-shift work resolves. */
-  onConfirm: (odometerMiles?: number) => boolean | Promise<boolean>;
+  onConfirm: (odometerMiles?: number, reading?: SuiteOdometerReading, truckSwapped?: boolean) => boolean | Promise<boolean>;
   /**
    * Post-Trip satisfied, derived from a verified receipt for THIS shift.
    * The row is display-only: a tap must never claim an inspection happened.
@@ -34,8 +35,6 @@ interface ShiftArrivalModalProps {
   postTripVerified?: boolean;
   /** An inspection gap remains visible, never represented as completed. */
   preTripUnconfirmed?: boolean;
-  /** Odometer retained from a failed close, so a retry does not re-ask. */
-  initialOdometer?: string;
   /** Visible reason a previous submit did not close the shift. */
   errorText?: string | null;
   /**
@@ -70,14 +69,17 @@ function CheckItem({ label, checked, onToggle }: { label: string; checked: boole
 
 export default function ShiftArrivalModal({
   visible, onClose, onConfirm, returnStartTime, arrivalRecord,
-  postTripVerified = false, preTripUnconfirmed = false, initialOdometer, errorText, recoveryAction,
+  postTripVerified = false, preTripUnconfirmed = false, errorText, recoveryAction,
 }: ShiftArrivalModalProps) {
   const { user } = useAuth();
   const [etcMiles, setEtcMiles] = useState<number | null>(null);
   const [readingMileage, setReadingMileage] = useState(false);
   const [endOdometer, setEndOdometer] = useState('');
   const [startOdometer, setStartOdometer] = useState('');
-  const [totalMiles, setTotalMiles] = useState('');
+  const [startTruck, setStartTruck] = useState('');
+  const [endTruck, setEndTruck] = useState('');
+  const [truckSwapped, setTruckSwapped] = useState(false);
+  const [retainedMiles, setRetainedMiles] = useState<number | null>(null);
   // NOT driver-settable. Post-Trip is satisfied by a verified receipt or not
   // at all — the old manual checkbox let a tap assert an inspection that had
   // not been done, because the handoff only happened after this modal closed.
@@ -93,10 +95,11 @@ export default function ShiftArrivalModal({
   useEffect(() => {
     if (!visible) return;
     setPaperworkDone(false);
-    // Restore a reading retained from a failed close so the retry does not
-    // make the driver type it again.
-    setEndOdometer(initialOdometer || '');
-    setTotalMiles('');
+    setEndOdometer('');
+    setStartTruck('');
+    setEndTruck('');
+    setTruckSwapped(false);
+    setRetainedMiles(null);
     setBusy(false);
     let cancelled = false;
     setStartOdometer(''); setEtcMiles(null); setReadingMileage(true);
@@ -107,20 +110,33 @@ export default function ShiftArrivalModal({
         if (!suiteShiftId || !user?.companyId || !user.driverId) return;
         const identity = { companyId: user.companyId, driverId: user.driverId, suiteShiftId };
         const raw = await AsyncStorage.getItem(START_ODOMETER_KEY);
-        if (!cancelled) setStartOdometer(readBoundStartOdometer(raw, identity));
+        const truck = readBoundStartTruck(raw, identity);
+        const vehicle = user.passcodeHash ? await loadVehicleInfo(user.passcodeHash).catch(() => null) : null;
+        if (!cancelled) {
+          setStartOdometer(readBoundStartOdometer(raw, identity));
+          setStartTruck(truck);
+          const saved = arrivalRecord?.shiftId === suiteShiftId ? arrivalRecord : null;
+          setRetainedMiles(saved?.odometerMiles ?? null);
+          setTruckSwapped(saved?.truckSwapped === true);
+          setEndTruck(vehicle?.truckNumber || saved?.endReading?.truckNumber || '');
+          if (saved?.endReading?.truckNumber === truck
+            && (!vehicle?.truckNumber || vehicle.truckNumber.trim().toUpperCase() === truck)) {
+            setEndOdometer(String(saved.endReading.odometer));
+          }
+        }
         const { readEtcShiftMiles } = await import('@/core/services/etcStart/etcMileage');
         const miles = await readEtcShiftMiles(identity);
         if (!cancelled) setEtcMiles(miles);
       } finally { if (!cancelled) setReadingMileage(false); }
     })().catch(() => {});
     return () => { cancelled = true; };
-  }, [visible, initialOdometer, user?.companyId, user?.driverId]);
+  }, [visible, user?.companyId, user?.driverId, user?.passcodeHash, arrivalRecord]);
 
-  // Auto-calculate total miles
-  useEffect(() => {
-    const miles = resolveShiftMiles(initialOdometer ? '' : startOdometer, endOdometer, etcMiles);
-    setTotalMiles(miles === null ? '' : String(miles));
-  }, [endOdometer, startOdometer, etcMiles, initialOdometer]);
+  const { sameTruck, miles, reading } = resolveArrivalMileage({
+    startTruck, endTruck, start: startOdometer, entry: endOdometer,
+    fallbackMiles: retainedMiles ?? etcMiles, truckSwapped,
+  });
+  const totalMiles = miles === null ? '' : String(miles);
 
   const hasOdometer = totalMiles !== '' && Number(totalMiles) <= 5000;
   const allChecked = postTripDone && paperworkDone && hasOdometer && !readingMileage;
@@ -135,14 +151,14 @@ export default function ShiftArrivalModal({
       // Pass distance traveled, never an absolute odometer. This value must
       // not be promoted as the next shift's starting odometer.
       const miles = totalMiles !== '' ? Number(totalMiles) : undefined;
-      const closed = await Promise.resolve(onConfirm(miles));
+      const closed = await Promise.resolve(onConfirm(miles, reading, !!startTruck && !sameTruck));
       // A repeated refusal may keep the same error/odometer props. Explicitly
       // release busy rather than relying on a prop-change effect to reset it.
       if (!closed) setBusy(false);
     } catch {
       setBusy(false);
     }
-  }, [busy, endOdometer, totalMiles, onConfirm]);
+  }, [busy, totalMiles, reading, startTruck, sameTruck, onConfirm]);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={busy ? () => {} : onClose}>
@@ -179,14 +195,26 @@ export default function ShiftArrivalModal({
             <Text style={{ color: colors.text.muted, marginBottom: 10 }}>
               {readingMileage ? 'Reading ETC mileage…' : etcMiles !== null ? `ETC GPS: ${etcMiles.toFixed(1)} miles · this shift` : 'ETC mileage unavailable for this shift. Enter miles manually.'}
             </Text>
+            {!!startTruck && (
+              <>
+                <Text style={s.inputLabel}>End truck · Started in {startTruck}</Text>
+                <TextInput style={s.input} value={endTruck} autoCapitalize="characters" maxLength={40}
+                  onChangeText={truck => { setEndTruck(truck); setEndOdometer(''); setRetainedMiles(null); }} />
+                <CheckItem label="Switched trucks during this shift" checked={truckSwapped}
+                  onToggle={() => { setTruckSwapped(!truckSwapped); setEndOdometer(''); setRetainedMiles(null); }} />
+                {!sameTruck && <Text style={{ color: colors.text.muted }}>
+                  Use verified shift miles when the trucks differ.
+                </Text>}
+              </>
+            )}
             <View style={s.inputRow}>
               <View style={{ flex: 1 }}>
-                <Text style={s.inputLabel}>{startOdometer && !initialOdometer ? 'End odometer (optional override)' : 'Shift miles (optional override)'}</Text>
+                <Text style={s.inputLabel}>{sameTruck ? 'End odometer' : 'Shift miles'}</Text>
                 <TextInput
                   style={s.input}
                   value={endOdometer}
-                  onChangeText={setEndOdometer}
-                  placeholder={startOdometer && !initialOdometer ? 'e.g., 124,590' : etcMiles !== null ? `ETC: ${etcMiles.toFixed(1)} miles` : 'e.g., 240'}
+                  onChangeText={value => { setEndOdometer(value); setRetainedMiles(null); }}
+                  placeholder={sameTruck ? 'e.g., 124,590' : etcMiles !== null ? `ETC: ${etcMiles.toFixed(1)} miles` : 'e.g., 240'}
                   placeholderTextColor={colors.text.muted}
                   keyboardType="numeric"
                   returnKeyType="done"

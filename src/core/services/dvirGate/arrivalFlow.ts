@@ -43,6 +43,8 @@ export type ArrivalRecord = {
    * never be promoted to the next shift's prefill from here.
    */
   odometerMiles?: number;
+  endReading?: import('../shiftMileage').SuiteOdometerReading;
+  truckSwapped?: boolean;
 };
 
 const ARRIVAL_KEY = 'wbs.dvir.arrivalFlow.v1';
@@ -107,6 +109,8 @@ export function beginArrival(input: {
     // Never regress a shift that already reached the final stage.
     stage: sameShift?.stage === 'awaiting_final' ? 'awaiting_final' : stage,
     ...(sameShift?.odometerMiles !== undefined ? { odometerMiles: sameShift.odometerMiles } : {}),
+    ...(sameShift?.endReading ? { endReading: sameShift.endReading } : {}),
+    ...(sameShift?.truckSwapped ? { truckSwapped: true } : {}),
   };
 
   return {

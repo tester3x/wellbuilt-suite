@@ -3,13 +3,14 @@ import { createEtcPort } from './etcProduction';
 import { newEtcRequestId } from './etcStartProtocol';
 import { AppState } from 'react-native';
 import { currentEtcNotice, publishEtcNotice } from './etcNoticeStore';
-import type { EtcHandoffResult } from './etcStartDispatch';
+import { acceptsSuiteOdometer, type EtcHandoffResult } from './etcStartDispatch';
+import type { SuiteOdometerReading } from '../shiftMileage';
 import { listEtcStartsForDriver } from './etcStartOutbox';
 
 export const ETC_END_PENDING_NOTICE = 'WB S ended your shift, but ETC has not confirmed going off duty. Open ETC and check your clock.';
 
 type EndRequest = { protocolVersion: 1; action: 'end_hos'; requestId: string;
-  companyId: string; driverId: string; suiteShiftId: string; requestedAtMs: number };
+  companyId: string; driverId: string; suiteShiftId: string; requestedAtMs: number } & Partial<SuiteOdometerReading>;
 const keyOf = (company: string, driver: string) => `suiteEtcEndV1:${company}:${driver}`;
 const locks = new Map<string, Promise<unknown>>();
 async function mutate(key: string, update: (rows: EndRequest[]) => EndRequest[]): Promise<void> {
@@ -60,11 +61,12 @@ async function deliver(request: EndRequest): Promise<boolean> {
 }
 
 // End is recorded only after Suite's close is acknowledged, and survives a lost reply.
-export async function endEtcForSuiteShift(user: { companyId?: string | null; driverId: string }, shiftId: string | null): Promise<void> {
+export async function endEtcForSuiteShift(user: { companyId?: string | null; driverId: string }, shiftId: string | null, reading?: SuiteOdometerReading): Promise<void> {
   if (!shiftId || !user.companyId || !user.driverId) return;
   const key = keyOf(user.companyId, user.driverId);
+  const mileage = reading && await acceptsSuiteOdometer(createEtcPort(AppState.currentState === 'active')) ? reading : undefined;
   const request: EndRequest = { protocolVersion: 1, action: 'end_hos', requestId: newEtcRequestId(),
-    companyId: user.companyId, driverId: user.driverId, suiteShiftId: shiftId, requestedAtMs: Date.now() };
+    companyId: user.companyId, driverId: user.driverId, suiteShiftId: shiftId, requestedAtMs: Date.now(), ...mileage };
   await mutate(key, rows => rows.some(r => r.suiteShiftId === shiftId) ? rows : [...rows, request]);
   await retryEtcEnds(user);
 }

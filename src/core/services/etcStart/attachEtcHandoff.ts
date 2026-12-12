@@ -4,7 +4,8 @@
  * Passive resume only reconciles a request that already exists.
  */
 import { ETC_RELEASE_IDENTITY, type EtcReleaseIdentity } from './etcReleaseIdentity';
-import { dispatchStoredEtcStart, unknownHandoff, type EtcHandoffResult, type EtcPort } from './etcStartDispatch';
+import { acceptsSuiteOdometer, dispatchStoredEtcStart, unknownHandoff, type EtcHandoffResult, type EtcPort } from './etcStartDispatch';
+import type { SuiteOdometerReading } from '../shiftMileage';
 import { currentEtcNotice, publishEtcNotice } from './etcNoticeStore';
 import {
   buildEtcStartRequest,
@@ -72,6 +73,7 @@ export async function attachEtcHandoff(input: {
   identity?: EtcReleaseIdentity;
   timeoutMs?: number;
   newRequestId?: () => string;
+  mileage?: SuiteOdometerReading;
 }): Promise<EtcHandoffResult> {
   const current = () => input.generationCurrent && (input.isCurrent ? input.isCurrent() : true);
   if (!current()) return unknownHandoff('stale_generation', null, 'skipped');
@@ -91,6 +93,7 @@ export async function attachEtcHandoff(input: {
 
   let stored = existing.kind === 'ok' ? existing.record : null;
   if (!stored) {
+    const mileage = input.mileage && await acceptsSuiteOdometer(input.port) ? input.mileage : undefined;
     if (!current()) return unknownHandoff('stale_generation', null, 'skipped');
     const request = buildEtcStartRequest({
       requestId: input.newRequestId ? input.newRequestId() : newEtcRequestId(),
@@ -98,6 +101,7 @@ export async function attachEtcHandoff(input: {
       driverId: input.driverId,
       suiteShiftId: input.claim.periodId,
       requestedAtMs: input.nowMs,
+      mileage,
     });
     const wrote = await putEtcStartOnce(input.kv, request);
     if (wrote.corrupt || !wrote.record) return publish(unknownHandoff('corrupt_outbox', null));

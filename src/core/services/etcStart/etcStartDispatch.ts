@@ -95,6 +95,14 @@ function withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
   });
 }
 
+export async function acceptsSuiteOdometer(port: EtcPort): Promise<boolean> {
+  if (!port.available) return false;
+  try {
+    const result = await withTimeout(port.call('capabilities', '{}'), 1500);
+    return result.ok && (result.response as { suiteOdometer?: boolean } | null)?.suiteOdometer === true;
+  } catch { return false; }
+}
+
 const UNKNOWN_PORT_REASONS = new Set<EtcPortFailure>([
   'timeout',
   'bridge_error',

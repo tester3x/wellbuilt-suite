@@ -6,6 +6,7 @@
 import type { EtcHandoffResult, EtcPort } from './etcStartDispatch';
 import type { EtcKv } from './etcStartOutbox';
 import type { EtcReleaseIdentity } from './etcReleaseIdentity';
+import type { SuiteOdometerReading } from '../shiftMileage';
 
 export interface AcceptedShiftBinding {
   periodId: string;
@@ -43,6 +44,7 @@ export interface EtcRuntime {
     kv: EtcKv;
     port: EtcPort;
     identity?: EtcReleaseIdentity;
+    mileage?: SuiteOdometerReading;
   }): Promise<EtcHandoffResult>;
   createEtcPort(activityVisible: boolean): EtcPort;
   productionEtcKv(): EtcKv;
@@ -96,6 +98,7 @@ export async function settleEnforcedShiftClaim(input: {
   port?: EtcPort;
   identity?: EtcReleaseIdentity;
   loadEtc?: () => Promise<EtcRuntime>;
+  mileage?: SuiteOdometerReading;
 }): Promise<SettledEnforcedStart> {
   if (!input.claim.ok) {
     return { ok: false, reason: input.claim.reason || 'claim_not_accepted', binding: input.binding };
@@ -123,6 +126,7 @@ export async function settleEnforcedShiftClaim(input: {
       const kv = input.kv ?? runtime.productionEtcKv();
       const port = input.port ?? runtime.createEtcPort(input.activityVisible);
       const periodId = input.claim.periodId;
+      const mileage = input.claim.claimed === true ? input.mileage : undefined;
       const handoff = await runtime.etcHandoffThatCannotFailShift(() => runtime.attachEtcHandoff({
         claim: { ok: true, periodId },
         generationCurrent: true,
@@ -134,6 +138,7 @@ export async function settleEnforcedShiftClaim(input: {
         kv,
         port,
         identity: input.identity,
+        mileage,
       }));
       etc = {
         hos: handoff.hos,

@@ -32,9 +32,9 @@ interface ActionCardRowProps {
   returning: boolean;
   returnStartTime: string | null;
   shiftStartTime: string | null;
-  onStartShift: (packageId?: string) => Promise<{ ok: boolean; reason?: string }>;
+  onStartShift: (packageId?: string, mileage?: import('@/core/services/shiftMileage').SuiteOdometerReading) => Promise<{ ok: boolean; reason?: string }>;
   onStartReturn: () => Promise<ReturnStartResult>;
-  onArrived: (odometerMiles?: number) => Promise<boolean | void>;
+  onArrived: (odometerMiles?: number, reading?: import('@/core/services/shiftMileage').SuiteOdometerReading) => Promise<boolean | void>;
   jsaMode?: JsaMode;
   jsaPending?: boolean;
   onJsaLaunch?: () => void;
@@ -143,7 +143,6 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
    * Try again) instead of only naming the problem.
    */
   const [jsaBlock, setJsaBlock] = useState<BlockedJsaClose | null>(null);
-  const [retainedOdometer, setRetainedOdometer] = useState<string | undefined>(undefined);
   const markArrivedBusy = useRef(false);
 
   useEffect(() => {
@@ -217,9 +216,6 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
         setCompletedArrivalRecovery(view.show === 'final_modal' && view.preTripUnconfirmed === true);
         if (view.show === 'final_modal') {
           setPostTripVerified(true);
-          setRetainedOdometer(
-            view.record.odometerMiles !== undefined ? String(view.record.odometerMiles) : undefined,
-          );
           if ((returning || view.record.endMode === 'already_at_yard') && !view.preTripUnconfirmed) setShowArrivalModal(true);
         }
       } catch { if (!cancelled) setCompletedArrivalRecovery(false); }
@@ -300,7 +296,8 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
     try {
       let result: { ok: boolean; reason?: string };
       try {
-        result = await onStartShift(data.packageId || undefined);
+        const { suiteOdometerReading } = await import('@/core/services/shiftMileage');
+        result = await onStartShift(data.packageId || undefined, suiteOdometerReading(data.truckNumber, data.startOdometer));
       } catch (err) {
         console.warn('[ActionCardRow] startShift threw:', err);
         Alert.alert('Could not start shift', 'start failed');
@@ -320,7 +317,7 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
       const suiteShiftId = await getCurrentShiftId();
       try {
         if (suiteShiftId && user?.companyId && user.driverId) {
-          await kv.setItem(START_ODOMETER_KEY, JSON.stringify({ companyId: user.companyId, driverId: user.driverId, suiteShiftId, reading: data.startOdometer }));
+          await kv.setItem(START_ODOMETER_KEY, JSON.stringify({ companyId: user.companyId, driverId: user.driverId, suiteShiftId, reading: data.startOdometer, truckNumber: data.truckNumber }));
         } else await kv.removeItem(START_ODOMETER_KEY);
       } catch (error) { console.warn('[ShiftMileage] Optional starting odometer was not retained:', String(error)); }
       setShowStartModal(false);
@@ -436,7 +433,7 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
         return;
       }
       setPostTripVerified(true);
-      setRetainedOdometer(view.record.odometerMiles !== undefined ? String(view.record.odometerMiles) : undefined);
+      setArrivalRecord(view.record);
       setArrivalError(null);
       setShowArrivalModal(true);
     } catch {
@@ -453,7 +450,7 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
     <ShiftArrivalModal
           visible={showArrivalModal}
           onClose={() => { setShowArrivalModal(false); setJsaBlock(null); }}
-          onConfirm={async (miles) => {
+          onConfirm={async (miles, reading, truckSwapped) => {
             // Only this submit closes the shift, and only once every condition
             // holds: a verified Post-Trip receipt for THIS shift, the driver's
             // paperwork confirmation, and valid miles.
@@ -470,7 +467,9 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
               const result = await coordinator.finalizeArrival(gate, {
                 paperworkConfirmed: true, // the modal enables submit only when ticked
                 odometerMiles: miles,
-                close: async (m) => (await onArrived(m)) !== false,
+                endReading: reading,
+                truckSwapped,
+                close: async (m) => (await onArrived(m, reading)) !== false,
                 // The shift JSA rule, checked HERE because this is the only
                 // place the shift closes. The gate it replaces sat on Log Out,
                 // which runs after finalization.
@@ -479,7 +478,6 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
 
               });
               if (!result.ok) {
-                setRetainedOdometer(miles !== undefined ? String(miles) : undefined);
                 // A JSA block carries the server-truthful reason and the route
                 // out of it. Never collapsed into the generic close failure.
                 if (result.jsa?.kind === 'blocked') {
@@ -498,7 +496,6 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
               setJsaBlock(null);
               await gate.clearDvirRoutingAfterFinalization();
               setShowArrivalModal(false);
-              setRetainedOdometer(undefined);
               return true;
             } catch (err) {
               console.warn('[ActionCardRow] arrival confirm failed:', err);
@@ -508,7 +505,6 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
           }}
           postTripVerified={postTripVerified}
           preTripUnconfirmed={completedArrivalRecovery}
-          initialOdometer={retainedOdometer}
           errorText={arrivalError}
           recoveryAction={jsaRecoveryAction(jsaBlock, onJsaLaunch)}
           returnStartTime={returnStartTime}

@@ -40,6 +40,8 @@ export interface EtcStartRequest {
   driverId: string;
   suiteShiftId: string;
   requestedAtMs: number;
+  truckNumber?: string;
+  odometer?: number;
 }
 
 export interface EtcProviderResponse {
@@ -80,6 +82,7 @@ export function buildEtcStartRequest(input: {
   driverId: string;
   suiteShiftId: string;
   requestedAtMs: number;
+  mileage?: import('../shiftMileage').SuiteOdometerReading;
 }): EtcStartRequest {
   return {
     protocolVersion: ETC_PROTOCOL_VERSION,
@@ -89,6 +92,7 @@ export function buildEtcStartRequest(input: {
     driverId: input.driverId,
     suiteShiftId: input.suiteShiftId,
     requestedAtMs: input.requestedAtMs,
+    ...input.mileage,
   };
 }
 
@@ -101,6 +105,7 @@ export function encodeEtcStartRequest(request: EtcStartRequest): string {
     driverId: request.driverId,
     suiteShiftId: request.suiteShiftId,
     requestedAtMs: request.requestedAtMs,
+    ...(request.odometer !== undefined ? { truckNumber: request.truckNumber, odometer: request.odometer } : {}),
   });
 }
 
@@ -167,6 +172,7 @@ export function acceptEchoedEtcStatus(request: EtcStartRequest, raw: unknown): E
   if (body.driverId !== request.driverId) return null;
   if (body.suiteShiftId !== request.suiteShiftId) return null;
   if (body.requestedAtMs !== request.requestedAtMs) return null;
+  if (body.truckNumber !== request.truckNumber || body.odometer !== request.odometer) return null;
   const state = oneOf(body.state, ETC_STATES);
   const hos = oneOf(body.hos, ETC_HOS);
   const gps = oneOf(body.gps, ETC_GPS);
@@ -205,7 +211,11 @@ export function assertExactRequestShape(request: EtcStartRequest): string | null
     return 'malformed_json';
   }
   const keys = Object.keys(parsed);
-  if (keys.length !== REQUEST_KEYS.length || REQUEST_KEYS.some((key, i) => keys[i] !== key)) {
+  const expectedKeys = request.odometer === undefined ? REQUEST_KEYS : [...REQUEST_KEYS, 'truckNumber', 'odometer'];
+  if (keys.length !== expectedKeys.length || expectedKeys.some((key, i) => keys[i] !== key)
+    || (request.odometer !== undefined && (typeof request.truckNumber !== 'string'
+      || !/^[A-Z0-9][A-Z0-9 ._-]{0,39}$/.test(request.truckNumber)
+      || !Number.isFinite(request.odometer) || request.odometer < 0 || request.odometer > 99999999))) {
     return 'unexpected_keys';
   }
   if (parsed.protocolVersion !== 1 || parsed.action !== ETC_START_ACTION) return 'bad_protocol';

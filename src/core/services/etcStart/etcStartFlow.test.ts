@@ -43,6 +43,23 @@ function memory() {
   return memoryEtcKv();
 }
 
+test('only a capable ETC gets a truck and absolute odometer in the start handoff', async () => {
+  for (const supported of [true, false]) {
+    const receiver = port(method => method === 'capabilities' ? okResponse({ suiteOdometer: supported })
+      : okResponse({ state: 'completed', hos: 'started' }));
+    await attachEtcHandoff({
+      claim: { ok: true, periodId: '2026-12-12_080000' }, generationCurrent: true,
+      companyId: 'company', driverId: 'driver', nowMs: 100000, activityVisible: true,
+      kv: memory(), port: receiver.impl, identity: verified,
+      mileage: { truckNumber: 'LG-7', odometer: 184221 },
+    });
+    assert.deepEqual(receiver.calls.map(x => x.method), ['capabilities', 'prepareStart']);
+    const body = JSON.parse(receiver.calls[1].payload);
+    assert.equal(body.odometer, supported ? 184221 : undefined);
+    assert.equal(body.truckNumber, supported ? 'LG-7' : undefined);
+  }
+});
+
 function port(handler: (method: EtcMethod, payload: string) => Promise<EtcPortResult> | EtcPortResult) {
   const calls: { method: EtcMethod; payload: string }[] = [];
   const impl: EtcPort = {

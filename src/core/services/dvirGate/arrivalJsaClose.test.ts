@@ -307,8 +307,9 @@ test('a failed close does not promote the odometer prefill', async () => {
 test('a cold start after a blocked close returns to the final step with the reading', async () => {
   const { kv, data } = memKv();
   await arrivedAwaitingFinal(kv);
+  const endReading = { truckNumber: 'LG-7', odometer: 124333 };
   await finalizeArrival(gateDeps(kv), {
-    paperworkConfirmed: true, odometerMiles: 333, close: async () => true, jsaGate: async () => BLOCKED,
+    paperworkConfirmed: true, odometerMiles: 333, endReading, close: async () => true, jsaGate: async () => BLOCKED,
   });
   // Process dies in WB JSA and comes back: a fresh kv view over the same store.
   const coldKv = {
@@ -319,6 +320,7 @@ test('a cold start after a blocked close returns to the final step with the read
   const record = await readArrivalRecord(coldKv);
   assert.equal(record!.stage, 'awaiting_final');
   assert.equal(record!.odometerMiles, 333);
+  assert.deepEqual(record!.endReading, endReading);
   const result = await finalizeArrival(gateDeps(coldKv), {
     paperworkConfirmed: true, odometerMiles: 333, close: async () => true, jsaGate: async () => FINALIZE,
   });
