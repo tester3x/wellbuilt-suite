@@ -470,6 +470,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               setShiftAuthorityUi(ui);
               // Never checkShiftOnResume (no login write / auto-close) under enforcement.
               if (ui.kind === 'open') {
+                if (!ui.offline) void prepareShiftJsa(ui.periodId);
                 console.log('[AuthContext] Cold-start restored explicit shift via server resolve');
               } else if (ui.kind === 'none') {
                 console.log('[AuthContext] Cold-start authority: no open shift (server_none)');
@@ -631,6 +632,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             } else {
               setShiftAuthorityUi(ui);
               if (ui.kind === 'open') {
+                if (!ui.offline) void prepareShiftJsa(ui.periodId);
                 const savedPkgId = await SecureStore.getItemAsync('activePackageId');
                 if (savedPkgId && authorityGenRef.current.isCurrent(loginGen)) {
                   setActivePackageId(savedPkgId);
