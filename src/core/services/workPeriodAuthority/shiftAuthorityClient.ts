@@ -11,7 +11,8 @@ import {platformDelivery} from '../platformDelivery';
  */
 import { httpsCallable } from 'firebase/functions';
 import { getFirebaseApp, FIREBASE_REGION } from '../firebaseApp';
-import { getOwnedVerifiedIdentity } from '../firebaseAuthBoundary';
+import { getOwnedIdToken, getOwnedVerifiedIdentity } from '../firebaseAuthBoundary';
+import { rolloverAudit } from '../rolloverAudit';
 import { isReturnAttemptId } from './returnAttempt';
 
 export const SHIFT_AUTHORITY_PROTOCOL_VERSION = 1 as const;
@@ -462,6 +463,34 @@ export const realShiftAuthorityTransport: ShiftAuthorityCallableTransport = asyn
   payload,
   timeoutMs,
 ) => {
+  if (rolloverAudit) {
+    // Only the separate audit APK uses USB loopback while Android reports offline.
+    // The emulator still authenticates the SDK-issued token on every request.
+    const token = await getOwnedIdToken(getFirebaseApp());
+    if (!token) throw new ShiftAuthorityError('driver_session_required', 'driver_session_required');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const url = `http://${rolloverAudit.host}:5001/${rolloverAudit.projectId}/${FIREBASE_REGION}/${name}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ data: payload }),
+        signal: controller.signal,
+      });
+      const body = await response.json();
+      if (!response.ok || body.error) {
+        const code = String(body.error?.status || 'unavailable').toLowerCase().replace(/_/g, '-');
+        throw Object.assign(new Error(body.error?.message || code), {
+          code: `functions/${code}`,
+          details: body.error?.details,
+        });
+      }
+      return body.result;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   const fns = getAuditAwareFunctions(getFirebaseApp(), FIREBASE_REGION);
   const callable = httpsCallable(fns, name, { timeout: timeoutMs });
   const result = await platformDelivery.attempt(()=>callable(payload));
@@ -474,7 +503,7 @@ export const realShiftAuthorityTransport: ShiftAuthorityCallableTransport = asyn
  */
 export async function isCallableReadyDriverSession(forceRefresh = false): Promise<boolean> {
   try {
-    const identity = await getOwnedVerifiedIdentity(getFirebaseApp(), forceRefresh);
+    const identity = await getOwnedVerifiedIdentity(getFirebaseApp(), !rolloverAudit && forceRefresh);
     return !!(
       identity
       && identity.kind === 'driver'

@@ -16,7 +16,7 @@ module.exports = {
     ...(rolloverAudit ? {
       name: 'WB Suite Rollover Audit',
       scheme: 'wb-audit-suite',
-      android: {...expo.android, package: 'com.wellbuilt.suite.rollover', allowBackup: false},
+      android: {...expo.android, package: 'com.wellbuilt.suite.rollover', versionCode: 124, allowBackup: false},
       updates: {...expo.updates, enabled: false},
       plugins: [
         ...(expo.plugins || []),
