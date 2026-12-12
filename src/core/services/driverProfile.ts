@@ -1,3 +1,4 @@
+import { auditFetch } from './rolloverAudit';
 // src/core/services/driverProfile.ts
 // Driver profile management — Firebase RTDB read/write.
 // Path: drivers/approved/{hash}/profile/
@@ -46,7 +47,7 @@ async function fbFetch(url: string, options: RequestInit = {}): Promise<Response
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    return await fetch(url, { ...options, signal: controller.signal });
+    return await auditFetch(url, { ...options, signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }

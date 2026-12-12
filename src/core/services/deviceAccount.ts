@@ -1,5 +1,6 @@
+import { getAuditAwareFunctions } from './firebaseApp';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {getFunctions,httpsCallable} from 'firebase/functions';
+import {httpsCallable} from 'firebase/functions';
 import {getFirebaseApp} from './firebaseApp';
 import {initializePersistentAuth,waitForAuthReady,getOwnedUserId,getOwnedVerifiedIdentity,getOwnedAuth} from './firebaseAuthBoundary';
 import {createDeviceAccountClient,type DeviceAccountNative} from './deviceAccount.generated';
@@ -10,7 +11,7 @@ function verifiedAccountRole(profile: object): 'admin' | 'viewer' | 'driver' | n
 
 const native=require('../../../modules/wellbuilt-platform') as DeviceAccountNative|null;
 // Field cold-start request took 18.25s; a 15s deadline lost its successful grant.
-export const suiteDeviceAccount=createDeviceAccountClient(native,async(name,data)=>(await httpsCallable(getFunctions(getFirebaseApp(),'us-central1'),name,{timeout:60000})(data)).data);
+export const suiteDeviceAccount=createDeviceAccountClient(native,async(name,data)=>(await httpsCallable(getAuditAwareFunctions(getFirebaseApp(),'us-central1'),name,{timeout:60000})(data)).data);
 export async function restoreSuiteDeviceAccount(){
  initializePersistentAuth(getFirebaseApp(),AsyncStorage);await waitForAuthReady(getFirebaseApp());
  const capturedUser=getOwnedAuth(getFirebaseApp())?.currentUser;

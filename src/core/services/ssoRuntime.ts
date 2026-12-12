@@ -1,3 +1,4 @@
+import { getAuditAwareFunctions } from './firebaseApp';
 /**
  * WB-S SSO runtime wiring (vc51.9J-C2).
  *
@@ -8,7 +9,7 @@
  * Deliberately thin — everything decision-shaped is tested elsewhere.
  */
 import { Linking } from 'react-native';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { httpsCallable } from 'firebase/functions';
 import { getFirebaseApp, FIREBASE_REGION } from './firebaseApp';
 import { getOwnedVerifiedIdentity } from './firebaseAuthBoundary';
 import { getAuthReconciliationState, readLocalIdentity, resolveReconciliationForHandoff } from './authReconciliation';
@@ -46,7 +47,7 @@ export function bumpSsoIdentityEpoch(): void {
 export const realCallableTransport: SsoCallableTransport = async (name, payload, timeoutMs) => {
   // Callable Auth is attached by the Functions SDK from the owned SDK
   // session; this module never touches a token.
-  const fns = getFunctions(getFirebaseApp(), FIREBASE_REGION);
+  const fns = getAuditAwareFunctions(getFirebaseApp(), FIREBASE_REGION);
   const callable = httpsCallable(fns, name, { timeout: timeoutMs });
   const result = await callable(payload);
   return result.data;

@@ -1,3 +1,4 @@
+import { connectFunctionsEmulator, getFunctions, type Functions } from 'firebase/functions';
 /**
  * WB-S Firebase app — single owner.
  *
@@ -18,11 +19,13 @@
  */
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 
-export const FIREBASE_PROJECT_ID = 'wellbuilt-sync';
+import { rolloverAudit } from './rolloverAudit';
+
+export const FIREBASE_PROJECT_ID = rolloverAudit?.projectId ?? 'wellbuilt-sync';
 export const FIREBASE_REGION = 'us-central1';
 
 /** Single project — WB-S has no environment variants today. */
-const firebaseConfig = {
+const firebaseConfig = rolloverAudit?.firebaseOptions ?? {
   apiKey: 'AIzaSyAGWXa-doFGzo7T5SxHVD_v5-SHXIc8wAI',
   authDomain: `${FIREBASE_PROJECT_ID}.firebaseapp.com`,
   databaseURL: `https://${FIREBASE_PROJECT_ID}-default-rtdb.firebaseio.com`,
@@ -36,4 +39,15 @@ const firebaseConfig = {
  */
 export function getFirebaseApp(): FirebaseApp {
   return getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+}
+
+const configuredAuditFunctions = new WeakSet<Functions>();
+
+export function getAuditAwareFunctions(app: FirebaseApp, region = FIREBASE_REGION): Functions {
+  const functions = getFunctions(app, region);
+  if (rolloverAudit && !configuredAuditFunctions.has(functions)) {
+    connectFunctionsEmulator(functions, rolloverAudit.host, 5001);
+    configuredAuditFunctions.add(functions);
+  }
+  return functions;
 }

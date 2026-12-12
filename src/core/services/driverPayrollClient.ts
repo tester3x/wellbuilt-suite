@@ -1,4 +1,5 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getAuditAwareFunctions } from './firebaseApp';
+import { httpsCallable } from 'firebase/functions';
 import { getFirebaseApp, FIREBASE_REGION } from './firebaseApp';
 import { getOwnedIdToken, waitForAuthReady } from './firebaseAuthBoundary';
 import type { PayConfig, TimesheetInvoice } from './payroll';
@@ -13,7 +14,7 @@ export async function fetchOwnDriverPayroll(start: Date, end: Date): Promise<Pay
   if (!await getOwnedIdToken(app)) throw new Error('shift_summary_auth_unavailable');
 
   const callable = httpsCallable<{ startISO: string; endISO: string }, PayrollResponse>(
-    getFunctions(app, FIREBASE_REGION),
+    getAuditAwareFunctions(app, FIREBASE_REGION),
     'getDriverPayroll',
     { timeout: 35_000 },
   );

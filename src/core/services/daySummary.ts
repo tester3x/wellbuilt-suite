@@ -1,3 +1,4 @@
+import { auditFetch } from './rolloverAudit';
 // src/core/services/daySummary.ts
 // Fetches today's invoice + shift data via Firestore REST API
 // and calculates daily summary stats for the end-of-day screen.
@@ -311,7 +312,7 @@ export async function fetchCompletedLoads(opts: {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15000);
       try {
-        const resp = await fetch(firestoreQueryUrl(), {
+        const resp = await auditFetch(firestoreQueryUrl(), {
           method: 'POST',
           headers,
           body: JSON.stringify(body),
@@ -418,7 +419,7 @@ export async function fetchShiftDocForDate(
     const headers = await firestoreRestHeaders();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
-    const resp = await fetch(url, { signal: controller.signal, headers });
+    const resp = await auditFetch(url, { signal: controller.signal, headers });
     clearTimeout(timer);
 
     if (!resp.ok) {

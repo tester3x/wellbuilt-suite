@@ -1,3 +1,4 @@
+import { auditFetch } from './rolloverAudit';
 // ============================================================
 // WB Diagnostics helper — WB S (Phase 2)
 //
@@ -127,7 +128,7 @@ async function submitDiagnostic(body: Record<string, unknown>): Promise<void> {
   const token = await getDiagnosticIdToken();
   const authz = diagnosticAuthHeader(token);
   if (!authz) return;
-  await fetch(ENDPOINT, {
+  await auditFetch(ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authz },
     body: JSON.stringify(body),

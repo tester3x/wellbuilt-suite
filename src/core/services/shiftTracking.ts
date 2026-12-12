@@ -1,3 +1,4 @@
+import { auditFetch } from './rolloverAudit';
 // src/core/services/shiftTracking.ts — DOT drive time shift bookend GPS capture
 //
 // Records login/logout GPS stamps to Firestore for DOT drive time auditing.
@@ -91,7 +92,7 @@ async function fetchSafe(url: string, options?: RequestInit): Promise<Response> 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    return await fetch(url, { ...options, signal: controller.signal });
+    return await auditFetch(url, { ...options, signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }
@@ -701,7 +702,7 @@ export async function writeOdometerMiles(
   }
   const date = opts?.originLocalDate || dateString(new Date());
   const patchUrl = `https://firestore.googleapis.com/v1/${docPath(driverId, date)}?updateMask.fieldPaths=odometerMiles&key=${FIREBASE_API_KEY}`;
-  await fetch(patchUrl, {
+  await auditFetch(patchUrl, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

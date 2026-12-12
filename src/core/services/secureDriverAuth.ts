@@ -1,3 +1,4 @@
+import { auditFetch } from './rolloverAudit';
 /**
  * Secure driver auth via Cloud Functions HTTPS callables (no open RTDB).
  * Uses REST callable protocol + Identity Toolkit custom-token exchange.
@@ -34,7 +35,7 @@ const PENDING_ID_KEY = 'pendingSecureId';
 
 async function callCallable<T>(name: string, data: Record<string, unknown>): Promise<T> {
   const url = `${CALLABLE_BASE}/${name}`;
-  const resp = await fetch(url, {
+  const resp = await auditFetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ data }),

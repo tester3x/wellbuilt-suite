@@ -1,3 +1,4 @@
+import { getAuditAwareFunctions } from '../firebaseApp';
 import {platformDelivery} from '../platformDelivery';
 /**
  * Thin authenticated client for server-owned explicit-shift authority.
@@ -8,7 +9,7 @@ import {platformDelivery} from '../platformDelivery';
  * Callables: resolveActiveDriverShift | claimDriverShift |
  * recordDepartReturn | closeDriverShift
  */
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { httpsCallable } from 'firebase/functions';
 import { getFirebaseApp, FIREBASE_REGION } from '../firebaseApp';
 import { getOwnedVerifiedIdentity } from '../firebaseAuthBoundary';
 import { isReturnAttemptId } from './returnAttempt';
@@ -461,7 +462,7 @@ export const realShiftAuthorityTransport: ShiftAuthorityCallableTransport = asyn
   payload,
   timeoutMs,
 ) => {
-  const fns = getFunctions(getFirebaseApp(), FIREBASE_REGION);
+  const fns = getAuditAwareFunctions(getFirebaseApp(), FIREBASE_REGION);
   const callable = httpsCallable(fns, name, { timeout: timeoutMs });
   const result = await platformDelivery.attempt(()=>callable(payload));
   return result.data;

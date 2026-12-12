@@ -1,3 +1,4 @@
+import { auditFetch } from './rolloverAudit';
 // src/core/services/payroll.ts
 // Fetches invoice data for driver timesheet view via Firestore REST API.
 // Queries company invoices, matches stable driver identity, and applies the
@@ -265,7 +266,7 @@ export async function fetchDriverInvoices(
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
-    const resp = await fetch(firestoreQueryUrl(), {
+    const resp = await auditFetch(firestoreQueryUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...await authHeaders() },
       body: JSON.stringify(body),
@@ -364,7 +365,7 @@ export async function fetchPayConfig(companyId: string): Promise<PayConfig | nul
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
-    const resp = await fetch(firestoreDocUrl(`companies/${companyId}`), {
+    const resp = await auditFetch(firestoreDocUrl(`companies/${companyId}`), {
       headers: await firestoreRestHeaders(),
       signal: controller.signal,
     });
@@ -507,7 +508,7 @@ export async function buildWellCountyMap(operators: string[]): Promise<Map<strin
 
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15000);
-      const resp = await fetch(firestoreQueryUrl(), {
+      const resp = await auditFetch(firestoreQueryUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...await firestoreRestHeaders() },
         body: JSON.stringify(body),
@@ -601,7 +602,7 @@ export async function fetchInvoiceDetail(invoiceId: string): Promise<InvoiceDeta
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
-    const resp = await fetch(firestoreDocUrl(`invoices/${invoiceId}`), {
+    const resp = await auditFetch(firestoreDocUrl(`invoices/${invoiceId}`), {
       headers: await firestoreRestHeaders(),
       signal: controller.signal,
     });
@@ -669,7 +670,7 @@ export async function fetchInvoiceTicketDetails(
   const timer = setTimeout(() => controller.abort(), 10000);
   let linkError: unknown = null;
   try {
-    const resp = await fetch(firestoreQueryUrl(), {
+    const resp = await auditFetch(firestoreQueryUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...await authHeaders() },
       body: JSON.stringify(body), signal: controller.signal,
@@ -691,7 +692,7 @@ export async function fetchInvoiceTicketDetails(
   const byId: TicketDetail[] = [];
   for (const id of docIds) {
     try {
-      const resp = await fetch(firestoreDocUrl(`tickets/${id}`), { headers: await authHeaders() });
+      const resp = await auditFetch(firestoreDocUrl(`tickets/${id}`), { headers: await authHeaders() });
       if (!resp.ok) continue;
       const document = await resp.json();
       if (parseFirestoreValue(document.fields?.companyId) === invoice.companyId) {
@@ -773,7 +774,7 @@ export async function fetchTicketDetails(ticketNumbers: string[], companyId: str
 
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 10000);
-      const resp = await fetch(firestoreQueryUrl(), {
+      const resp = await auditFetch(firestoreQueryUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...await firestoreRestHeaders() },
         body: JSON.stringify(body),

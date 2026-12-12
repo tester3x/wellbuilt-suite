@@ -1,3 +1,4 @@
+import { auditFetch } from './rolloverAudit';
 /**
  * Live wiring for the shift JSA close gate.
  *
@@ -32,7 +33,7 @@ async function fetchJson(url: string, init?: RequestInit): Promise<any | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const resp = await fetch(url, { ...init, signal: controller.signal });
+    const resp = await auditFetch(url, { ...init, signal: controller.signal });
     if (!resp.ok) return null;
     return await resp.json();
   } catch {

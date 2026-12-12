@@ -1,3 +1,4 @@
+import { auditFetch } from './rolloverAudit';
 import {captureSecureMutationRevision,withSecureIdentityMutation} from './secureDriverAuth';
 /**
  * Secure cold-start session revalidation for WB-S (production wiring).
@@ -76,7 +77,7 @@ export async function resolveSessionAuthMode(
 export async function productionCallVerifyDriverSession(
   idToken: string,
 ): Promise<unknown> {
-  const resp = await fetch(`${CALLABLE_BASE}/${VERIFY_DRIVER_SESSION_CALLABLE}`, {
+  const resp = await auditFetch(`${CALLABLE_BASE}/${VERIFY_DRIVER_SESSION_CALLABLE}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

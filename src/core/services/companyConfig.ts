@@ -1,3 +1,4 @@
+import { auditFetch } from './rolloverAudit';
 // src/core/services/companyConfig.ts
 // Company configuration: tier, enabled apps, branding, required apps.
 // Reads from Firestore REST API: `companies/{companyId}`
@@ -126,7 +127,7 @@ async function fetchTimeout(url: string): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    return await fetch(url, { signal: controller.signal });
+    return await auditFetch(url, { signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }

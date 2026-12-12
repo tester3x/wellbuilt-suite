@@ -35,6 +35,7 @@ function harness(response = { result: { pendingId: 'pending-test' } }) {
     const exports = {};
     runInNewContext(outputText, {
       exports,
+      process: { env: {} },
       require: (id) => {
         if (!(id in native)) throw new Error(`Unexpected dependency: ${id}`);
         return native[id];
@@ -47,6 +48,7 @@ function harness(response = { result: { pendingId: 'pending-test' } }) {
     });
     return exports;
   }
+  native['./rolloverAudit'] = load('rolloverAudit');
   native['./secureDriverAuth'] = load('secureDriverAuth');
   return { register: load('driverAuth').submitRegistration, requests, stored };
 }

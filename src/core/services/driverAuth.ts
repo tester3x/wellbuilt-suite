@@ -1,3 +1,4 @@
+import { auditFetch } from './rolloverAudit';
 // src/core/services/driverAuth.ts
 // Driver authentication using Firebase and SHA-256 hashed passcodes
 //
@@ -81,7 +82,7 @@ const fetchWithTimeout = async (
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const response = await fetch(url, {
+    const response = await auditFetch(url, {
       ...options,
       signal: controller.signal,
     });

@@ -1,3 +1,4 @@
+import { auditFetch } from './rolloverAudit';
 import {platformDelivery} from './platformDelivery';
 /** Secure operational callables for Suite (shifts, reference, profile). */
 const CALLABLE_BASE = 'https://us-central1-wellbuilt-sync.cloudfunctions.net';
@@ -12,7 +13,7 @@ async function callCallable<T>(
   try {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (idToken) headers.Authorization = `Bearer ${idToken}`;
-  const resp = await fetch(`${CALLABLE_BASE}/${name}`, {
+  const resp = await auditFetch(`${CALLABLE_BASE}/${name}`, {
     signal:controller.signal,
     method: 'POST',
     headers,

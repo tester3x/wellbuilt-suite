@@ -1,9 +1,10 @@
-import {getFunctions,httpsCallable} from 'firebase/functions';
+import { getAuditAwareFunctions } from './firebaseApp';
+import {httpsCallable} from 'firebase/functions';
 import {getFirebaseApp} from './firebaseApp';
 import {getOwnedAuth} from './firebaseAuthBoundary';
 export const preparedShiftJsa=require('../../../modules/wellbuilt-platform/preparedJsa').createNativePreparedJsa({
  user:()=>getOwnedAuth(getFirebaseApp())?.currentUser,
- call:async(body:unknown)=>(await httpsCallable(getFunctions(getFirebaseApp()),'jsaOfflineShift',{timeout:15000})(body)).data,
+ call:async(body:unknown)=>(await httpsCallable(getAuditAwareFunctions(getFirebaseApp()),'jsaOfflineShift',{timeout:15000})(body)).data,
 });
 const preparations = new Map<string, Promise<boolean>>();
 export function prepareShiftJsa(shiftId?: string) {

@@ -378,7 +378,7 @@ describe('WB-S runtime registration', () => {
   it('the runtime binds the real callable and the owned session', () => {
     const rt = strip(readFileSync(join(ROOT, 'src', 'core', 'services', 'ssoRuntime.ts'), 'utf8'));
     assert.match(rt, /httpsCallable\(fns, name, \{ timeout: timeoutMs \}\)/);
-    assert.match(rt, /getFunctions\(getFirebaseApp\(\), FIREBASE_REGION\)/);
+    assert.match(rt, /getAuditAwareFunctions\(getFirebaseApp\(\), FIREBASE_REGION\)/);
     assert.match(rt, /getOwnedVerifiedIdentity\(getFirebaseApp\(\), true\)/,
       'claims must be force-refreshed');
     // The Functions SDK attaches the ID token from the owned session, so

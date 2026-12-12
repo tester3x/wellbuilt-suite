@@ -1,3 +1,4 @@
+import { auditFetch } from './rolloverAudit';
 // jsaShiftAck.ts — Acknowledge today's shift JSA from WB S day-summary.
 //
 // Mirrors WB T's acknowledgeShiftJsa (utils/jsaTracking.ts). Writes
@@ -81,7 +82,7 @@ export async function acknowledgeShiftJsa(
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    const resp = await fetch(patchUrl, {
+    const resp = await auditFetch(patchUrl, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ fields }),

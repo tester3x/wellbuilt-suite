@@ -1,3 +1,4 @@
+import { auditFetch } from './rolloverAudit';
 // src/core/services/dispatchJobs.ts
 // Fetches pending dispatched jobs for a driver via Firestore REST API.
 // Used by HomeScreen to show dispatch badge on the Tickets card.
@@ -66,7 +67,7 @@ export async function fetchPendingDispatches(driverHash: string): Promise<Dispat
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    const resp = await fetch(firestoreQueryUrl(), {
+    const resp = await auditFetch(firestoreQueryUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

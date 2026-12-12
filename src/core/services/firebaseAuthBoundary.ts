@@ -53,8 +53,13 @@
  * the workaround cannot quietly outlive the defect.
  */
 import * as firebaseAuth from 'firebase/auth';
+import { rolloverAudit } from './rolloverAudit';
 import type { Auth, Persistence } from 'firebase/auth';
 import type { FirebaseApp } from 'firebase/app';
+
+function connectRolloverAuth(auth: Auth): void {
+  if (rolloverAudit) firebaseAuth.connectAuthEmulator(auth, rolloverAudit.authUrl, { disableWarnings: true });
+}
 
 /**
  * The AsyncStorage contract Firebase's factory actually consumes. Kept
@@ -171,6 +176,7 @@ export function initializePersistentAuth(app: FirebaseApp, storage: AsyncStorage
   const persistence = getReactNativePersistenceFactory()(storage);
   try {
     const auth = firebaseAuth.initializeAuth(app, { persistence });
+    connectRolloverAuth(auth);
     registry.set(app, auth);
     return auth;
   } catch (err) {
