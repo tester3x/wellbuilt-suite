@@ -1,0 +1,26 @@
+{
+  "dateLocal": "2026-12-21",
+  "checkout": "C:/dev/TicketTimeExpo/tmp/suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "package": "com.wellbuilt.motionrecorder",
+  "versionCode": 126,
+  "versionName": "0.2",
+  "sourceCommit": "9902d4aab171d1e301c7cf373a9e3269b9ebffe7",
+  "reservation": "android-release-v126",
+  "reservationTagObject": "444080a21fe4231c9692346688b9134ae8611a62",
+  "previous": "Installed v125, highest prior local APK and reservation 125. Standalone local debug app, no known store or cloud release.",
+  "reconciliation": "Fetched origin branches and tags. v125 source is ancestor. Desktop integration/wbs-loads-and-yard-20260924 at 1330f8a42023f57360eaf133af91fbe232797fbd has one unrelated type-check commit. No unmerged recorder changes on origin. Unpushed other-machine work not visible. Full delta confined to tools/motion-recorder. Clean pushed source and remote annotated tag verified.",
+  "buildMethod": "Registered home, local JDK 21, Android SDK 36, gradlew.bat --offline :app:assembleDebug :app:lintDebug (Gradle 8.14.3, AGP 8.10.1). No cloud build.",
+  "artifact": "tools/motion-recorder/test-output/motion-recorder-v126.apk",
+  "apkSha256": "7708540d1d7609261584380bdd7e767e2140b71c5c02d27c312141a0c0ec14a7",
+  "signingCertificateSha256": "fcbe5de33e950d8722e7ceac7955206696c22a3fbc45a1fcdcd81b093cdf3775",
+  "checks": [
+    "27 capture and 29 Java direction checks passed, API 36 compilation passed with six deprecations, seven Python tests passed",
+    "42 Java and Python results matched including 35 directional recordings, six short and one still",
+    "Lint 0 errors, 2 warnings (Gradle version and legacy backup hint), verified aapt package/version, existing single v2 debug signer, zipalign 16 KiB"
+  ],
+  "device": "S24 Ultra SM-S928U user 0 in-place update. Read back version 126 and matching installed base APK SHA256. Verified SHA256 of all 42 prior recordings after installation. Fold untouched.",
+  "acceptance": "Verified landscape prompt, portrait MOVE cue, two new stationary tests with No clear sweep, automatic save, saved replay arrows for down, up, left, right and the earlier blind_16 left correction. Auto-rotation restored. No new human sweep performed with this build. No production deployment."
+}
