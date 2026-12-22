@@ -17,10 +17,16 @@ public final class FrontTargetTest {
     }
     static Direction.Result trial(int hz,double distance,double miss,double rise,double delay,
                               File f,String ref,boolean first,double[] offset) throws Exception {
+        return trial(hz,distance,miss,rise,delay,f,ref,first,offset,null,0);
+    }
+    static Direction.Result trial(int hz,double distance,double miss,double rise,double delay,
+                              File f,String ref,boolean first,double[] offset,FrontTarget.Drift snapshot,double lateral) throws Exception {
         int side=distance<0?-1:1;
         distance=Math.abs(distance);
         SweepHold h=first?new SweepHold():offset==null?new SweepHold(true):new SweepHold(offset);
         String mode=first?"first_finish":"front_v1";
+        h.drift=snapshot;
+        if(snapshot!=null) mode+="\n"+snapshot.metadata().trim();
         if(offset!=null) {
             mode+="\nresidual_device_m="+offset[0]+","+offset[1]+","+offset[2];
             h.comparison=ref;
@@ -39,7 +45,8 @@ public final class FrontTargetTest {
                 double acceleration=2*Math.PI*Math.sin(b);
                 double x=side*acceleration*(out?-distance:distance+miss);
                 double z=acceleration*(out?-.21:.21+rise);
-                float[] linear={(float)(x*Math.cos(theta)),(float)(-x*Math.sin(theta)),(float)z};
+                double y=out?0:side*lateral*acceleration;
+                float[] linear={(float)(x*Math.cos(theta)+y*Math.sin(theta)),(float)(-x*Math.sin(theta)+y*Math.cos(theta)),(float)z};
                 float[] a={linear[0],linear[1],linear[2]+9.81f};
                 float[] w={0,0,(float)((out?-1:1)*angle*(1-Math.cos(b)))};
                 c.record(h,"accel",t,t,3,a,null);
@@ -105,7 +112,37 @@ public final class FrontTargetTest {
                 near(corrected.target.vertical,0);
                 near(corrected.target.cross,0);
                 check(corrected.pair!=null,"First finish comparison");
+                FrontTarget.PracticeFit fit=new FrontTarget.PracticeFit();
+                fit.accept(baseline.target);
+                for(double draw:new double[]{.5,1.1,.73}) {
+                    Direction.Result sample=trial(100,draw*side,-.06,.08,0,swing,"",false,fit.offset,fit.drift,.04);
+                    check(sample.target.drift.count==fit.drift.count,"Saved calibration progress");
+                    fit.accept(sample.target);
+                }
+                check(fit.drift.count==3,"Missing calibration");
+                near(fit.drift.bias[0],-.06);
+                near(fit.drift.bias[1],.08);
+                near(fit.drift.bias[2],.04);
+                Direction.Result center=trial(100,.92*side,-.06,.08,0,swing,"",false,fit.offset,fit.drift,.04);
+                near(center.target.along,0);
+                near(center.target.vertical,0);
+                near(center.target.cross,0);
+                Direction.Result miss=trial(100,.81*side,-.21,.19,0,swing,f.getName(),false,fit.offset,fit.drift,-.04);
+                check(miss.pair!=null,"Scored swing");
+                near(miss.target.along,-.15);
+                near(miss.target.vertical,.11);
+                near(miss.target.cross,-.08);
+                check(miss.target.drift.metadata().equals(fit.drift.metadata()),"Frozen fit");
+                fit.accept(baseline.target);
+                check(fit.drift.count==0,"Reset on new set");
+                near(Direction.read(swing).target.along,-.15);
+                for(double dx:new double[]{0,.32,0}) {
+                    fit.accept(trial(100,.79*side,dx,0,0,swing,"",false,fit.offset,fit.drift,0).target);
+                }
+                near(fit.drift.bias[0],0);
+                check(Math.abs(fit.offset[0])>.10,"Outlier erased");
             }
+            System.out.println("PASS: dual-axis calibration, depth, outlier, reset, frozen scored miss and replay on both hands");
             trial(100,.8,-.18,.1,0,f,"");
             Direction.Result pair=trial(100,.6,.11,-.09,0,swing,f.getName());
             check(ReplayMotion.scene(pair.pair).contains("front:["),"Missing calibrated replay");

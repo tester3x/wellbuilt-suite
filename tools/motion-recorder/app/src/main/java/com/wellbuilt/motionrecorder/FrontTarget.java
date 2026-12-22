@@ -14,18 +14,85 @@ final class FrontTarget {
     private int i,k=1;
     private double[] prev;
     private double last;
+    // Components are metres along the return, vertical and sideways.
+    // A snapshot is fixed before the next draw, including for a scored swing.
+    static final class Drift {
+        final int count;
+        final double[] bias;
+        Drift(int count,double[] bias) {
+            this.count=count;
+            this.bias=bias.clone();
+            if(count<0 || count>3 || bias.length!=3) throw new IllegalArgumentException("Invalid drift");
+            for(double x:bias) if(!Double.isFinite(x) || Math.abs(x)>.2)
+                throw new IllegalArgumentException("Invalid drift");
+        }
+        String metadata() {
+            return "drift_v1="+count+","+bias[0]+","+bias[1]+","+bias[2]+"\n";
+        }
+        static Drift parse(String value) {
+            String[] fields=value.split(",",-1);
+            if(fields.length!=4) throw new IllegalArgumentException("Invalid drift");
+            return new Drift(Integer.parseInt(fields[0]),new double[]{Double.parseDouble(fields[1]),
+                Double.parseDouble(fields[2]),Double.parseDouble(fields[3])});
+        }
+    }
+
+    static final class PracticeFit {
+        private final Deque<double[]> recent=new ArrayDeque<>();
+        Drift drift=new Drift(0,new double[3]);
+        double[] offset=new double[3];
+        void accept(Result practice) {
+            if(practice.first) {
+                recent.clear();
+                offset=new double[3];
+                drift=new Drift(0,new double[3]);
+                return;
+            }
+            if(practice.local==null || practice.basis==null) throw new IllegalArgumentException("Missing practice");
+            if(recent.size()==3) recent.removeFirst();
+            recent.addLast(practice.local.clone());
+            double[] bias=new double[3];
+            offset=new double[3];
+            if(recent.size()==3) {
+                for(int d=0;d<3;d++) {
+                    double[] sorted=new double[3];
+                    int k=0;
+                    for(double[] point:recent) sorted[k++]=point[d];
+                    Arrays.sort(sorted);
+                    // Limit the influence of an isolated bad stop.
+                    double center=sorted[1];
+                    double mean=center+(Math.max(-.03,sorted[0]-center)+Math.min(.03,sorted[2]-center))/3;
+                    bias[d]=Math.max(-.20,Math.min(.20,mean));
+                    // Estimate the last position relative to the mean of the
+                    // three preceding positions after removing systematic drift.
+                    double error=0;
+                    k=0;
+                    for(double[] point:recent) error+=(++k/3.0)*(point[d]-bias[d]);
+                    for(int n=0;n<3;n++) offset[n]+=practice.basis[d][n]*error;
+                }
+            }
+            drift=new Drift(recent.size(),bias);
+        }
+    }
+
     static final class Result {
         final double along,vertical,cross,draw;
         final String trace;
         // Residual in device coordinates at the last stationary finish.
         double[] residual=new double[3];
         boolean first,linked;
+        double[] local;
+        double[][] basis;
+        Drift drift;
         double required, elevation;
         Result(double along,double vertical,double cross,double draw,String trace) {
             this.along=along;this.vertical=vertical;this.cross=cross;this.draw=draw;this.trace=trace;
         }
         String summary() {
             if(first) return String.format(Locale.US,"Target set at first finish\nHorizontal sweep %.0f cm",draw*100);
+            if(drift!=null && drift.count<3)
+                return String.format(Locale.US,"Practice return %d/3 · Draw %.0f cm\nUncorrected change %+.0f cm along · %+.0f cm up",
+                    drift.count+1,draw*100,along*100,vertical*100);
             if(linked) return String.format(Locale.US,"Draw %.0f cm · To target %.0f cm at %+.0f°\n%.0f cm %s · %.0f cm %s · %.0f cm off axis",
                 draw*100,required*100,elevation,Math.abs(along)*100,along<0?"short":"past",
                 Math.abs(vertical)*100,vertical<0?"low":"high",Math.abs(cross)*100);
@@ -57,10 +124,17 @@ final class FrontTarget {
 
     final double draw;
     private final boolean linked;
+    private final double[] raw;
+    private final double[][] directions;
+    private final Drift drift;
     FrontTarget(List<double[]> a,List<double[]> g,double drawStart,double drawEnd) {
         this(a,g,drawStart,drawEnd,null);
     }
     FrontTarget(List<double[]> a,List<double[]> g,double drawStart,double drawEnd,double[] residual) {
+        this(a,g,drawStart,drawEnd,residual,null);
+    }
+    FrontTarget(List<double[]> a,List<double[]> g,double drawStart,double drawEnd,double[] residual,Drift drift) {
+        this.drift=drift;
         axes=FinishFrame.axes(a,drawEnd+.12,drawEnd+.78);
         anchor=drawEnd+.45;
         List<double[]> rows=FinishFrame.reconstruct(a,g,axes,0,drawStart-.16,drawEnd);
@@ -68,6 +142,9 @@ final class FrontTarget {
         back=path.get(path.size()-1);
         linked=residual!=null;
         draw=Math.hypot(back[0],back[1]);
+        raw=back.clone();
+        if(!Double.isFinite(draw) || draw<.05) throw new IllegalArgumentException("Draw unclear · retry");
+        directions=new double[][]{{-raw[0]/draw,-raw[1]/draw,0},{0,0,1},{raw[1]/draw,-raw[0]/draw,0}};
         if(residual!=null) {
             // Express the prior miss in the new back-hold frame. Rest can
             // outlast the rolling baseline, so only rotate over the draw.
@@ -136,6 +213,13 @@ final class FrontTarget {
         if (held && (last<end-GAP || forward.isEmpty() || forward.get(0)[0]>start))
             throw new IllegalArgumentException("Return incomplete");
         List<double[]> path=integrate(forward,held);
+        double[] finish=path.get(path.size()-1);
+        double[] movement={raw[0]+finish[0],raw[1]+finish[1],raw[2]+finish[2]};
+        double[] correction=new double[3];
+        if(drift!=null && drift.count==3) {
+            for(int n=0;n<3;n++) for(int d=0;d<3;d++)
+                correction[n]+=directions[d][n]*drift.bias[d];
+        }
         double along=0,y=0,cross=0;
         StringBuilder trace=new StringBuilder("{calibrated:true,hand:").append(hand)
             .append(",saved:").append(held).append(",points:[");
@@ -143,10 +227,12 @@ final class FrontTarget {
         for(int j=0;j<path.size();j++) {
             if(j%step!=0 && j!=path.size()-1) continue;
             double[] p=path.get(j);
-            double x=back[0]+p[0],z=back[1]+p[1];
+            double fraction=held ? (double)j/Math.max(1,path.size()-1)
+                : Math.min(1,Math.hypot(p[0],p[1])/reach);
+            double x=back[0]+p[0]-fraction*correction[0],z=back[1]+p[1]-fraction*correction[1];
             along=-(x*back[0]+z*back[1])/reach;
             cross=(x*back[1]-z*back[0])/reach;
-            y=back[2]+p[2];
+            y=back[2]+p[2]-fraction*correction[2];
             if(j!=0) trace.append(',');
             trace.append('[').append(Math.round(along*1000)*.001).append(',')
                 .append(Math.round(y*1000)*.001).append(']');
@@ -155,9 +241,16 @@ final class FrontTarget {
         r.linked=linked;
         r.required=reach;
         r.elevation=Math.toDegrees(Math.atan2(-back[2],reach));
-        double[] finish=path.get(path.size()-1);
-        for(int n=0;n<3;n++) for(int d=0;d<3;d++)
-            r.residual[n]+=axes[d][n]*(back[d]+finish[d]);
+        r.drift=drift;
+        r.local=new double[3];
+        r.basis=new double[3][3];
+        for(int d=0;d<3;d++) {
+            r.local[d]=SweepPair.dot(directions[d],movement);
+            for(int n=0;n<3;n++) {
+                r.residual[n]+=axes[d][n]*(back[d]+finish[d]-correction[d]);
+                for(int k=0;k<3;k++) r.basis[d][n]+=directions[d][k]*axes[k][n];
+            }
+        }
         return r;
     }
 }

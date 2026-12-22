@@ -2,7 +2,7 @@
 
 Independent native Android application: `com.wellbuilt.motionrecorder`. No production-app integration, account, server, analytics, network permission or automatic upload. Minimum Android 8 / API 26. Android source is Java; the only build dependency is the Android Gradle plugin. iOS is researched, not implemented.
 
-Standalone test version **1.5 / code 139**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
+Standalone test version **1.6 / code 140**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
 
 ## Player profile and virtual power
 
@@ -20,7 +20,11 @@ The gold marker estimates where you finished relative to the first practice fini
 
 ## Practice finish calibration
 
-A set starts at the back hold. The first sweep defines the origin at its finishing hold and has no accuracy score. Each subsequent recording starts while the phone is still there, before the acknowledgement tone. Accelerometer and gyro samples estimate both legs in a shared back-hold frame. Velocity is corrected separately for each leg assuming stationary holds. The preceding endpoint error is rotated from phone coordinates into that frame and added to the draw. This keeps the original target fixed in the estimate. The signed return error is projected along the required horizontal return, with vertical and off-axis errors reported separately.
+A set starts at the back hold. The first finish sets the intended target, with no accuracy score. Repeat three times to calibrate. The app estimates the horizontal return, vertical and sideways components of each draw plus return in a common back-hold frame, correcting velocity separately on each leg. The first three returns report local changes only.
+
+Each subsequent attempt uses a snapshot from the preceding three practice returns. The estimate limits each sample to within 3 cm of the component median before averaging, with a maximum 20 cm correction per component. The starting position is estimated relative to the recent practice center using drift-corrected increments with weights 1/3, 2/3 and 1 from oldest to newest. This assumes repeated practice aims for the original target. Repeated real misses can shift the estimate. These are prototype settings, not measured sensor specifications.
+
+After calibration, Compare swing freezes the current snapshot. A scored return never trains the fit. Files store drift_v1 (count and biases in metres along, up and sideways) and residual_device_m, so replay needs no current session state. Older files retain their original calculations. The preview applies the correction by approximate progress and the saved trace uses the final measured duration.
 
 Draw measures the horizontal move from the previous finish. The live trace is provisional. Changes in grip, slow starts, body motion and accumulated inertial drift can bias results. Stay in place and start a new set after a break. The phone cannot verify the physical location of the first finish.
 
@@ -31,7 +35,7 @@ A question mark indicates a tentative estimate based on the draw-back or movemen
 Use media sound, a secure grip and clear space. Make controlled air gestures without contact or abrupt stops.
 
 1. Tap **Practice**. Draw back, hold for about 1.5 seconds until the tone, sweep gently and hold your finish for about a second until the double beep.
-2. Draw back from there to practice again without tapping. Vary your draw and aim for the same finish. Tap **Compare swing** while still at the finish before the final draw, or tap **End set** to stop.
+2. Draw back from there to practice again without tapping. Vary your draw and aim for the same finish. After three returns, tap **Compare swing** while still at the finish before the final draw, or tap **End set** to stop.
 3. Neither step has a deadline. A rolling baseline covers the wait. The first CSV uses first_finish. Later files store the original target, previous finish and residual_device_m for replay. In these files front_ns=1 denotes a carried hold. Earlier front_v1 captures without offsets use their own front hold.
 4. The headline compares elevation. Positive angles rise from horizontal. On legacy comparisons horizontal differences are positive counterclockwise as seen from above. Finish compares peak directions after aligning the held phones. Path compares the angle between peak velocity and net displacement in each trial. The app flags missing estimates or disagreement over 10° as uncertain. This is an experimental threshold. Speed and intensity refer to the most recent step. Drag the path view to rotate or tap to reset. **Saved swings** can reopen a comparison. A swing references its own original practice file by name. Preserve both CSVs.
 5. v128 single-file comparisons still replay with their original fixed cue times. When setup was moving, a distinct later burst (peak at least four times the pre-cue RMS) can yield an approximate result excluding pre-cue integration.

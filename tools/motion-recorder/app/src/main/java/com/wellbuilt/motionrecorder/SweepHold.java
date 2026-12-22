@@ -15,6 +15,7 @@ final class SweepHold {
 
     String comparison="";
     double[] residual;
+    FrontTarget.Drift drift;
     SweepHold() {}
     SweepHold(double[] offset) {
         residual=offset.clone();
@@ -43,7 +44,7 @@ final class SweepHold {
         } else if(!failed) {
             try {
                 if(target==null) {
-                    target=new FrontTarget(accel,gyro,drawStart/1e9,drawEnd/1e9,residual);
+                    target=new FrontTarget(accel,gyro,drawStart/1e9,drawEnd/1e9,residual,drift);
                     preview="{hand:"+guide.hint+",calibrated:true,points:[]}";
                 }
                 if (phase==Phase.MOVING && time-lastPaint>=40_000_000L) {

@@ -214,6 +214,7 @@ final class SweepPair {
         double cue, end;
         double front,drawStart,drawEnd,motionStart;
         boolean calibrated,firstFinish;
+        FrontTarget.Drift drift;
         double[] residual;
         List<double[]> gyro=new ArrayList<>(), accel=new ArrayList<>();
         double[][] frame;
@@ -229,7 +230,7 @@ final class SweepPair {
                 return stroke;
             }
             if(calibrated) {
-                FrontTarget target=new FrontTarget(accel,gyro,drawStart,drawEnd,residual);
+                FrontTarget target=new FrontTarget(accel,gyro,drawStart,drawEnd,residual,drift);
                 stroke.target=target.returnToFront(accel,gyro,motionStart,end,hand,true);
                 stroke.trace=stroke.target.trace;
                 return stroke;
@@ -263,6 +264,7 @@ final class SweepPair {
                 if (line.startsWith("# cue_ns=")) data.cue=Long.parseLong(line.substring("# cue_ns=".length()))/1e9;
                 if (line.equals("# finish_mode=hold")) hold=true;
                 if(line.equals("# calibration=first_finish")) data.firstFinish=true;
+                if(line.startsWith("# drift_v1=")) data.drift=FrontTarget.Drift.parse(line.substring("# drift_v1=".length()));
                 if(line.startsWith("# residual_device_m=")) {
                     String[] xyz=line.substring("# residual_device_m=".length()).split(",");
                     if(xyz.length!=3) throw new IllegalArgumentException("Invalid finish offset");

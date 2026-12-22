@@ -44,6 +44,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private String setMetadata;
     private StringWriter pendingHeader;
     private int setHand;
+    private final FrontTarget.PracticeFit fit=new FrontTarget.PracticeFit();
     private String lastPreview;
     private ToneGenerator tones;
     private volatile SweepHold hold;
@@ -103,7 +104,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
                     updateGuide();
                     switch (hold.phase) {
                         case FRONT: display="Hold at target"; break;
-                        case DRAW: display=practiceMode?"Draw back again":"Draw back · Compare"; break;
+                        case DRAW:
+                            display=!practiceMode?"Compare · Draw back":
+                                hold.drift==null || hold.drift.count<3?"Draw back again":"Calibrated · Draw back";
+                            break;
                         case SETUP: display="Hold at the back"; break;
                         case READY: display=hold.front==0?"Swing to set target":"Swing to target"; break;
                         case MOVING: display="Hold at the finish"; break;
@@ -119,7 +123,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             compare.setEnabled(!busy || active);
             compare.setText(active ? "End set" : "1   Practice");
             stop.setText(active ? "Cancel attempt" : "Stop and save");
-            swing.setEnabled(active && practiceMode && hold.phase==SweepHold.Phase.DRAW);
+            swing.setEnabled(active && practiceMode && hold.phase==SweepHold.Phase.DRAW && hold.drift!=null && hold.drift.count==3);
             start.setEnabled(!busy); stop.setEnabled(capture != null); exports.setEnabled(!busy);
             rate.setEnabled(!busy); label.setEnabled(!busy);
             if (!busy) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -215,7 +219,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         swing = button(body,"2   Compare swing", v -> {
             scroll.scrollTo(0,0);
             worker.post(() -> {
-                if(capture!=null && paired && practiceMode && hold.phase==SweepHold.Phase.DRAW) {
+                if(capture!=null && paired && practiceMode && hold.phase==SweepHold.Phase.DRAW && hold.drift!=null && hold.drift.count==3) {
                     practiceMode=false;
                     hold.comparison=reference;
                 }
@@ -223,7 +227,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         });
         body.addView(arcs,new LinearLayout.LayoutParams(-1,(int)(240*density)));
         text(body,"Practice · Draw back and hold for the tone. Sweep gently, then hold at the finish until the double beep. That first finish sets the target.",15);
-        text(body,"Draw straight back from each finish to practice again. Stay in place and use the same hand. Tap Compare swing at the finish before your final draw, or End set to stop. Estimates can drift.",15);
+        text(body,"Make 3 more returns to that spot to calibrate height and horizontal drift. Keep the same hand and stance. Continue practicing or tap Compare swing before the final draw to lock calibration. End set resets it.",15);
         test = button(body,"Test direction", v -> { scroll.scrollTo(0,0); begin(true); });
         text(body,"For a single direction test, wait for MOVE, make one gentle sweep, then hold still. The test saves automatically.",16);
         text(body,"Keep a firm grip in clear space. Air gestures only. Speed assumes a still start and finish. Intensity is peak linear acceleration, not impact force.",15);
@@ -521,17 +525,20 @@ public final class MainActivity extends Activity implements SensorEventListener 
             reference=complete.getName();
             setHand=saved.hand;
         }
-        double[] r=saved.target.residual;
+        fit.accept(saved.target);
+        double[] r=fit.offset;
         String stamp=new SimpleDateFormat("yyyyMMdd-HHmmss",Locale.US).format(new Date());
         activeFile=new File(complete.getParentFile(),"motion-"+stamp+"-"+UUID.randomUUID()+".partial.csv");
         long startNs=SystemClock.elapsedRealtimeNanos();
         String metadata=setMetadata.replaceFirst("start_wall_ms=[0-9]+; start_elapsed_ns=[0-9]+",
             "start_wall_ms="+System.currentTimeMillis()+"; start_elapsed_ns="+startNs)
             +"calibration=front_v1\nset_target="+reference+"\nprevious_finish="+complete.getName()
-            +"\nresidual_device_m="+r[0]+","+r[1]+","+r[2]+"\n";
+            +"\n"+fit.drift.metadata()+"residual_device_m="+r[0]+","+r[1]+","+r[2]+"\n";
         pendingHeader=new StringWriter();
         capture=new Capture(pendingHeader,startNs,metadata);
-        hold=new SweepHold(r);
+        SweepHold next=new SweepHold(r);
+        next.drift=fit.drift;
+        hold=next;
         guidedStart=startNs;
         message="Saved · "+complete.getName();
         if(tones!=null) tones.startTone(ToneGenerator.TONE_PROP_ACK,350);
