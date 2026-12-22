@@ -10,6 +10,7 @@ public final class TraceView extends View {
     private final ArrayDeque<float[]> samples = new ArrayDeque<>();
     private final ArrayDeque<Long> times = new ArrayDeque<>();
     private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path path = new Path();
     private final int[] colors = {Color.rgb(180,35,35), Color.rgb(0,115,65), Color.rgb(35,80,200)};
     private String unit = "m/s²";
     public TraceView(Context c) { super(c); setContentDescription("Live X red, Y green, Z blue motion trace"); }
@@ -33,7 +34,7 @@ public final class TraceView extends View {
         if (times.isEmpty()) return;
         long end = times.peekLast();
         for (int axis = 0; axis < 3; axis++) {
-            Iterator<Long> ts = times.iterator(); Path path = new Path(); boolean first = true;
+            Iterator<Long> ts = times.iterator(); path.reset(); boolean first = true;
             for (float[] v : samples) {
                 long t = ts.next();
                 if (!Float.isFinite(v[axis])) { first = true; continue; }

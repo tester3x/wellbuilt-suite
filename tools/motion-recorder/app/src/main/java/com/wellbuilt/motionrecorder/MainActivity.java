@@ -108,7 +108,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         Spinner s = new Spinner(this); ArrayAdapter<String> a = new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,choices);
         a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); s.setAdapter(a); p.addView(s); return s;
     }
-    private File captureDir() { return new File(getFilesDir(),"captures"); }
+    private File captureDir() { return new File(getNoBackupFilesDir(),"captures"); }
 
     private void begin() {
         if (busy) return;

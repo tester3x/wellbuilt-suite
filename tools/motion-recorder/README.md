@@ -2,7 +2,7 @@
 
 Independent native Android application: `com.wellbuilt.motionrecorder`. No production-app integration, account, server, analytics, network permission or automatic upload. Minimum Android 8 / API 26. Android source is Java; the only build dependency is the Android Gradle plugin. iOS is researched, not implemented.
 
-Standalone test version: **0.1 / code 124**. See [RECEIPT.md](RECEIPT.md) for the actual committed, reserved, built and verified state. Installation and physical-device acceptance remain Mike's next steps; source compilation alone is not device acceptance.
+Standalone test version: **0.1 / code 125**. See [RECEIPT.md](RECEIPT.md) for the actual committed, reserved, built and verified state. Installation and physical-device acceptance remain Mike's next steps; source compilation alone is not device acceptance.
 
 ## Using a future verified test APK
 
@@ -12,7 +12,7 @@ Standalone test version: **0.1 / code 124**. See [RECEIPT.md](RECEIPT.md) for th
 4. Choose a stream above the graph to see X/red, Y/green, Z/blue over the latest three seconds. Graph scaling is automatic and labeled; compare numeric peaks, not graph height across trials. Acquisition is independent of the 10 Hz UI refresh. Peaks/rates are per stream for the whole current capture. Orientation has its own last-event timestamp.
 5. **Export a saved CSV…** lists retained recordings, newest first. Choose a capture, then a local destination such as Downloads in the Android document picker. The app never uploads automatically; a cloud document-provider destination selected by the user can upload the exported file. Use a local destination to keep captures on the phone.
 
-Captures remain in private app storage across app restarts. Export is a copy and never removes the original. There is no automatic deletion. A `.partial.csv` indicates interrupted/error finalization; export it for diagnosis but exclude it from controlled comparisons. A process kill can lose the last buffered data. Each 100 accepted events flushes the writer (not an fsync guarantee); clean stops flush and close. Missing `# complete=true`, a partial filename, malformed trailing rows, or an error message means the capture requires inspection. Do not clear app data to troubleshoot.
+Captures remain in private no-backup app storage across app restarts. Android 12+ extraction rules also exclude cloud backup and device transfer. Export is a copy and never removes the original. There is no automatic deletion. A `.partial.csv` indicates interrupted/error finalization; export it for diagnosis but exclude it from controlled comparisons. A process kill can lose the last buffered data. Each 100 accepted events flushes the writer (not an fsync guarantee); clean stops flush and close. Missing `# complete=true`, a partial filename, malformed trailing rows, or an error message means the capture requires inspection. Do not clear app data to troubleshoot.
 
 ## Data contract
 

@@ -1,6 +1,6 @@
 {
   "task": "LC-MOTION-RECORDER-20261221",
-  "checkedAt": "2026-12-22T01:08:47.3459331Z",
+  "checkedAt": "2026-12-22T01:11:54.1877808Z",
   "checkout": "C:\\dev\\TicketTimeExpo\\tmp\\suite-equipment-entry-20261012",
   "remote": "https://github.com/tester3x/wellbuilt-suite.git",
   "branch": "codex/suite-equipment-entry-20261012",
@@ -12,7 +12,9 @@
     "1330f8a Fix Suite preview type checks"
   ],
   "desktopScopeDiff": [],
-  "priorRecorderHistory": [],
+  "priorRecorderHistory": [
+    "1c9f105 Add standalone Android motion recorder prototype v124"
+  ],
   "remoteBranches": [
     "origin 05e2d41bf9dfa7a955f448b00f2ca9efd0e8505a",
     "origin/checkpoint/wbs-2026-08-19 5606c0f0a4be4691f48e3800654c0df33d4ca45d",
@@ -63,14 +65,15 @@
     "android-release-v120",
     "android-release-v121",
     "android-release-v122",
-    "android-release-v123"
+    "android-release-v123",
+    "android-release-v124"
   ],
-  "highestPriorReservation": 123,
-  "proposedVersionCode": 124,
+  "highestPriorReservation": 124,
+  "proposedVersionCode": 125,
   "package": "com.wellbuilt.motionrecorder",
   "existingSigner": "user-home/.android/debug.keystore",
   "signingSha256": "fcbe5de33e950d8722e7ceac7955206696c22a3fbc45a1fcdcd81b093cdf3775",
-  "reconciliation": "Fresh origin fetch. No prior motion-recorder commits in any fetched ref. Desktop-only Suite type-check changes are outside this independent module. No production merge or version changes.",
+  "reconciliation": "Fresh origin fetch. Initial recorder commit 1c9f105 is this session's pushed v124 candidate. No independent desktop recorder changes. Desktop unique Suite type-check commit remains outside this module. v125 fixes Android 12 backup/transfer policy, stores captures in no-backup storage and resolves drawable allocation/icon lint warnings. Suite versions unchanged.",
   "installedCheckpoint": "No installed source or prior APK evidence for this newly introduced independent package. No installation performed.",
   "limitations": "Unpushed other-machine work and unreported external distribution cannot be observed. No cloud project/build was created or queried for this new independent package."
 }
