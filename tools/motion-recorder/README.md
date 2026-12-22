@@ -2,7 +2,13 @@
 
 Independent native Android application: `com.wellbuilt.motionrecorder`. No production-app integration, account, server, analytics, network permission or automatic upload. Minimum Android 8 / API 26. Android source is Java; the only build dependency is the Android Gradle plugin. iOS is researched, not implemented.
 
-Standalone test version **0.9 / code 133**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
+Standalone test version **1.0 / code 134**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
+
+## Cheek target and third-person replay
+
+The S24 display stays in portrait. The phone can move freely. The local WebGL scene uses original 3D models, requires WebGL in Android System WebView and makes no network requests. A successful practice defines the center of the mint target. **Compare swing** plays a third-person reconstruction, then holds a close-up. Tap **Replay swing** to repeat. **Check saved motion** also supports previous hold-mode comparisons.
+
+The gold marker represents a simulated contact based on finish-relative heading and elevation differences from practice. Each degree moves the marker 0.037 radians around the face or 0.034 model units vertically. The target radius is 0.25 units. Beyond 22° sideways or 24° vertically the marker indicates the edge and the result is outside. A dashed white ring shows the second estimate when available and flagged uncertain. These are gameplay settings without physical calibration. The replay uses normalized recorded progress and curvature with a fixed virtual arm, side and playback time. It cannot identify the actual hand used, measure physical contact or track a body in space.
 
 ## Practice and swing at your own pace
 

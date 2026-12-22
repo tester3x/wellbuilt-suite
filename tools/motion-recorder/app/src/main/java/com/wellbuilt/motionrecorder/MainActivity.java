@@ -37,6 +37,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private Button start, stop, exports, test, replay, compare, swing;
     private TextView angles;
     private ArcView arcs;
+    private ArenaView arena;
+    private Button play;
     private volatile boolean paired;
     private ToneGenerator tones;
     private volatile SweepHold hold;
@@ -59,6 +61,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
             String display = reading.title;
             if (reading != displayed) {
                 displayed = reading;
+                boolean hasReplay=arena.show(reading.pair);
+                play.setVisibility(hasReplay ? View.VISIBLE : View.GONE);
                 arcs.show(reading.pair!=null && reading.pair.relative && !Double.isFinite(reading.pair.finishAngle) ? null : reading.pair);
                 angles.setVisibility(reading.pair == null ? View.GONE : View.VISIBLE);
                 if (reading.pair != null) {
@@ -130,7 +134,13 @@ public final class MainActivity extends Activity implements SensorEventListener 
                          insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets;
         });
-        text(body,"Motion Recorder",26);
+        float density=getResources().getDisplayMetrics().density;
+        TextView banner=text(body,"WB   /   SLAP     +     TRAINING",15);
+        banner.setTextColor(0xff77ffdf);
+        banner.setLetterSpacing(.12f);
+        banner.setBackgroundColor(0xff071923);
+        banner.setGravity(Gravity.CENTER);
+        banner.setPadding(0,(int)(10*density),0,(int)(10*density));
         result = text(body,direction.title,30);
         result.setGravity(Gravity.CENTER);
         result.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -138,6 +148,15 @@ public final class MainActivity extends Activity implements SensorEventListener 
         result.setTextColor(0xffffffff);
         result.setPadding(12,28,12,28);
         result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        arena=new ArenaView(this);
+        int height=(int)Math.min(320*density,getResources().getDisplayMetrics().heightPixels*.37);
+        body.addView(arena,new LinearLayout.LayoutParams(-1,height));
+        play=button(body,"↻   Replay swing   ·   Third person",v -> {
+            if (!busy) { scroll.scrollTo(0,0); arena.replay(); }
+        });
+        play.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff12665e));
+        play.setTextColor(0xffffffff);
+        play.setVisibility(View.GONE);
         angles = text(body,"",16);
         angles.setGravity(Gravity.CENTER);
         angles.setTextColor(0xffffffff);
@@ -149,12 +168,13 @@ public final class MainActivity extends Activity implements SensorEventListener 
         speed = metricView(metrics);
         intensity = metricView(metrics);
         arcs = new ArcView(this);
-        body.addView(arcs,new LinearLayout.LayoutParams(-1,(int)(240*getResources().getDisplayMetrics().density)));
         reference=getPreferences(MODE_PRIVATE).getString("practice","");
         compare = button(body,"1   Practice", v -> { scroll.scrollTo(0,0);
             if (paired && capture!=null) worker.post(() -> stopCapture("user_stop"));
             else begin(true,true,false); });
         swing = button(body,"2   Compare swing", v -> { scroll.scrollTo(0,0); begin(true,true,true); });
+        body.addView(arcs,new LinearLayout.LayoutParams(-1,(int)(240*density)));
+        text(body,"Your last practice sets the target center. Gold marks the simulated swing. A dashed white ring shows the path estimate when direction is uncertain. The phone cannot measure exact contact.",15);
         text(body,"Take your time. Use any grip. Hold still for the long tone, then sweep gently whenever ready. Hold your finish until the double beep. Finish uses phone orientation. Path uses the shape of your sweep. Positive means counterclockwise from above.",15);
         test = button(body,"Test direction", v -> { scroll.scrollTo(0,0); begin(true); });
         text(body,"For a single direction test, wait for MOVE, make one gentle sweep, then hold still. The test saves automatically.",16);
@@ -396,9 +416,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
     @Override protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b); if (exportFile != null) b.putString("export",exportFile.getName());
     }
-    @Override protected void onResume() { super.onResume(); resumed = true; ui.post(tick); }
+    @Override protected void onResume() { super.onResume(); arena.onResume(); resumed = true; ui.post(tick); }
     @Override protected void onPause() {
-        resumed = false; ui.removeCallbacks(tick);
+        resumed = false; ui.removeCallbacks(tick); arena.onPause();
         worker.post(() -> stopCapture("screen_left_or_configuration_changed"));
         super.onPause();
     }
@@ -406,6 +426,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
         ui.removeCallbacks(tick);
         worker.post(() -> { stopCapture("activity_destroyed"); if (tones!=null) tones.release(); thread.quitSafely(); });
+        ((ViewGroup)arena.getParent()).removeView(arena);
+        arena.destroy();
         super.onDestroy();
     }
 }

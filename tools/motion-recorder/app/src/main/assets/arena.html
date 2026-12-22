@@ -1,0 +1,275 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#06151e;color:#fff;font:600 12px sans-serif;overflow:hidden}
+main{position:absolute;inset:0;background:radial-gradient(ellipse at 42% 43%,#285365,#0b2532 52%,#041019 90%)}
+main:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(118deg,transparent 0 38px,#8bddff08 39px 40px,transparent 41px 64px);mask-image:linear-gradient(black,transparent 85%)}
+canvas{position:absolute;width:100%;height:100%;pointer-events:none}
+#top,#tag,#status{position:absolute;letter-spacing:1.4px;font-size:10px;text-transform:uppercase;text-shadow:0 1px 3px #000}
+#top{top:14px;left:14px;color:#77ffe1}#tag{top:14px;right:14px}
+#status{bottom:0;width:100%;text-align:center;background:linear-gradient(transparent,#05121bf0);padding:26px 4px 12px;font-size:11px;letter-spacing:1px}
+#bar{position:absolute;bottom:0;height:3px;background:#70ffdc;width:0}
+</style>
+<main><canvas id="arena"></canvas><canvas id="hud"></canvas>
+<div id="top">WB / Training</div><div id="tag">01 · Atlas</div><div id="status">Loading opponent…</div><div id="bar"></div></main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), canvas=el('arena'), overlay=el('hud'), ctx=overlay.getContext('2d');
+const message=el('status');
+window.onerror=()=>{message.textContent='3D unavailable · motion results below'};
+const gl=canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:true});
+if(!gl)throw Error('WebGL unavailable');
+const {sin,cos,PI,sqrt,abs,min,max,hypot}=Math;
+const add=(a,b)=>a.map((v,i)=>v+b[i]), sub=(a,b)=>a.map((v,i)=>v-b[i]), mul=(a,s)=>a.map(v=>v*s);
+const dot=(a,b)=>a.reduce((r,v,i)=>r+v*b[i],0),unit=a=>mul(a,1/(hypot(...a)||1));
+const cross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x];
+const mix=(a,b,t)=>add(mul(a,1-t),mul(b,t)),clip=(v,a=0,b=1)=>min(b,max(a,v));
+function smooth(v){const t=clip(v);return t*t*(3-2*t)}
+const X=[1,0,0],Y=[0,1,0],Z=[0,0,1],O=[0,0,0];
+const program=gl.createProgram();
+function shader(type,src){
+ const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+ if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+ gl.attachShader(program,s)
+}
+shader(gl.VERTEX_SHADER,`
+attribute vec3 point, normal, tint;
+uniform mat3 model, view;
+uniform vec3 origin, eye;
+uniform vec2 lens;
+varying vec3 color;
+void main(){
+ vec3 pos=origin+model*point;
+ vec3 n=normalize(model*normal);
+ vec3 v=normalize(eye-pos);
+ float key=max(0.,dot(n,normalize(vec3(-.48,.82,.55))));
+ float fill=max(0.,dot(n,normalize(vec3(.9,.3,.6))));
+ float edge=pow(1.-clamp(dot(n,v),0.,1.),3.);
+ float rim=max(0.,dot(n,normalize(vec3(.3,.65,-.9))));
+ float gloss=pow(max(0.,dot(n,normalize(v+vec3(-.48,.82,.55)))),24.);
+ color=tint*(vec3(.44,.40,.43)+key*vec3(.75,.73,.64)+fill*vec3(.23,.27,.34))
+     +vec3(.18,.53,.68)*rim*rim+vec3(.14,.23,.24)*edge+vec3(.095,.08,.06)*gloss;
+ vec3 p=view*(pos-eye);
+ gl_Position=vec4(p.xy*lens,1.01*p.z-.3,p.z);
+}`);
+shader(gl.FRAGMENT_SHADER,'precision mediump float; varying vec3 color; void main(){gl_FragColor=vec4(color,1.);}');
+gl.linkProgram(program);
+if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Shader link failed');
+gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
+const uniforms={};
+for(const k of ['model','view','origin','eye','lens'])uniforms[k]=gl.getUniformLocation(program,k);
+const attrs=['point','normal','tint'].map(k=>gl.getAttribLocation(program,k));
+let vertices=[];
+function tri(a,b,c,hex){
+ const n=unit(cross(sub(b,a),sub(c,a)));
+ for(const p of [a,b,c])vertices.push(...p,...n,(hex>>16)/255,((hex>>8)&255)/255,(hex&255)/255)
+}
+function mesh(build){
+ vertices=[];build();
+ const buffer=gl.createBuffer(),count=vertices.length/9;
+ gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
+ vertices=[];
+ return (origin=O,x=X,y=Y,z=Z)=>{
+  gl.uniform3fv(uniforms.origin,origin);
+  gl.uniformMatrix3fv(uniforms.model,false,[...x,...y,...z]);
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  attrs.forEach((a,i)=>{gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i*12)});
+  gl.drawArrays(gl.TRIANGLES,0,count);
+ }
+}
+// Profiles run from chin to crown. Angle zero faces the opponent.
+function loft(rows,color,N=24,shape=null){
+ let prev;
+ rows.forEach(([y,w,d,z=0],j)=>{
+  const ring=Array.from({length:N},(_,i)=>{
+   const a=i*PI*2/N,p=[w*sin(a),y,z+d*cos(a)];
+   return shape?shape(p,a,j):p
+  });
+  if(prev)for(let i=0;i<N;i++){
+   const k=(i+1)%N, col=typeof color==='function'?color(i,j):color;
+   tri(prev[i],prev[k],ring[i],col);tri(prev[k],ring[k],ring[i],col)
+  }
+  prev=ring
+ })
+}
+function oval(pos,w,h,d,col,tilt=0,N=12){
+ const rings=[];
+ for(let i=0;i<=8;i++){
+  const a=i*PI/8-PI/2;rings.push([h*sin(a),w*cos(a),d*cos(a)])
+ }
+ loft(rings,col,N,([x,y,z])=>add(pos,[x*cos(tilt)-y*sin(tilt),x*sin(tilt)+y*cos(tilt),z]))
+}
+const skin=0xc6815e,shadow=0x985137,hair=0x241a20,beard=0x38262a,teal=0x108e97,gold=0xffb348;
+const skull=[[-1.16,.08,.12,.26],[-1.08,.42,.51,.22],[-.89,.65,.68,.11],[-.62,.78,.8,.04],[-.28,.87,.92,0],[-.04,.915,.97,0],[.16,.9,.925,0],[.38,.92,.99,0],[.75,.884,.98,-.02],[1.03,.74,.83,-.05],[1.24,.48,.55,-.06],[1.34,0,0,0]];
+function head(col,opponent){
+ loft(skull,col,32);
+ for(const side of [-1,1]){
+  oval([side*.907,-.066,-.015],.166,.325,.18,col,-side*.14);
+  oval([side*1.012,-.05,.064],.066,.19,.108,shadow,-side*.14);
+  oval([side*.39,.139,.808],.246,.126,.113,shadow,side*.105);
+  oval([side*.387,.135,.849],.211,.082,.101,0xffecd2,side*.1);
+  oval([side*.358,.137,.934],.077,.084,.032,0x402e29);
+  oval([side*.355,.14,.957],.049,.058,.024,0x10161b);
+  oval([side*.355-.018,.172,.98],.015,.018,.009,0xffffff);
+  oval([side*.35,.306,.936],.284,.081,.089,hair,side*.20);
+  oval([side*.586,.348,.816],.148,.06,.114,hair,-side*.18);
+ }
+ loft([[-.334,.037,.07,1],[-.279,.181,.133,1.018],[-.188,.162,.174,1.041],[.08,.104,.107,.977],[.34,.064,.08,.92]],col,10);
+ for(const side of [-1,1]){
+  oval([side*.133,-.244,1.012],.1,.071,.099,col);
+  oval([side*.123,-.286,1.082],.05,.024,.028,0x5d3029);
+ }
+ // Fade and swept crop
+ loft([[.28,.934,1,0],[.68,.935,1.026,0],[1.01,.84,.96,-.02],[1.32,.62,.72,0],[1.43,.28,.39,0],[1.44,0,0]],(i,j)=>j===1?0x493337:hair,28,
+  ([x,y,z],a,j)=>[x+(j>2?.105:0),y+(j===0?.43*cos(a):j===1?.15*cos(a):.05*sin(a*3)),z]);
+ if(opponent){
+  loft([[-1.22,.016,.03,.24],[-1.13,.48,.61,.19],[-.89,.689,.74,.12],[-.62,.8,.855,.04],[-.4,.872,.94,0]],
+   (i,j)=>j===4?0x513336:beard,32,([x,y,z],a,j)=>[x,y+(j===4?.51*Math.pow(abs(sin(a)),6)-.14*cos(a):0),z]);
+  for(const side of [-1,1]){
+   oval([side*.17,-.456,.93],.21,.079,.083,beard,-side*.2);
+   oval([side*.856,.155,.21],.069,.268,.149,0x39262a,-side*.08);
+  }
+ }
+ oval([0,-.581,.928],.27,.055,.055,0x995549);
+ oval([0,-.547,.956],.304,.024,.035,0x412329);
+}
+function torso(col,trim,player){
+ loft([[-2.32,.83,.66],[-1.32,.652,.592],[-.84,.594,.56],[-.59,.47,.43]],col);
+ loft([[-5.9,1.63,.89],[-4.4,1.77,.96],[-3.16,2.04,1.08],[-2.42,2.11,1.01],[-2.06,1.9,.874],[-1.64,.871,.698],[-1.57,.67,.613],[-1.53,0,0]],
+  (i,j)=>j===6?trim:j===5?0x203648:0x15293a,32);
+ for(const sign of [-1,1]){
+  oval([sign*1.883,-2.54,0],.685,.705,.76,player?0x30435a:teal);
+  oval([sign*1.349,-1.967,.45],.649,.079,.175,trim,-sign*.39);
+  if(!player || sign<0){
+   oval([sign*2.12,-3.876,.08],.484,1.28,.561,col,sign*.1);
+   oval([sign*2.22,-5.55,.25],.366,1.34,.432,col);
+  }
+ }
+ oval([0,-2.407,1.014],.15,.15,.027,trim);
+}
+const defender=mesh(()=>{torso(skin,teal,false);head(skin,true)});
+const amber=0x9e5e44;
+const player=mesh(()=>{torso(amber,gold,true);head(amber,false)});
+const table=mesh(()=>loft([[-5.8,1.64,.73],[-4.34,1.64,.73],[-4.25,1.65,.75],[-4,1.69,.8],[-3.94,0,0]],(i,j)=>j===2?teal:0x19303d));
+const upper=mesh(()=>oval(O,.425,.56,.443,amber));
+const lower=mesh(()=>loft([[-.523,0,0],[-.48,.34,.35],[-.27,.375,.37],[.42,.226,.237],[.5,.22,.224],[.51,0,0]],amber,16));
+const elbow=mesh(()=>oval(O,.351,.36,.352,amber));
+const hand=mesh(()=>{
+ oval([0,.32,0],.36,.55,.157,amber);
+ for(let i=0;i<4;i++){
+  const h=[.352,.412,.38,.302][i];
+  oval([(i-1.5)*.163,.66+h,0],.088,h+.055,.091,amber,(1.5-i)*.039);
+ }
+ oval([-.34,.442,.068],.131,.334,.129,amber,.53);
+ loft([[-.313,.247,.215],[-.247,.255,.236],[-.136,.261,.232],[-.09,.267,.229],[.032,.276,.219]],(i,j)=>j===3?0x212f45:gold,16)
+});
+let aspect,eye,forward,right,up,focal;
+function camera(center,angle,distance,height){
+ const dir=unit([sin(angle),height,cos(angle)]);
+ eye=add(center,mul(dir,distance));forward=mul(dir,-1);
+ right=unit(cross(Y,dir));up=cross(dir,right);
+ focal=3.25;
+ gl.uniformMatrix3fv(uniforms.view,false,[0,1,2].flatMap(i=>[right[i],up[i],forward[i]]));
+ gl.uniform3fv(uniforms.eye,eye);gl.uniform2f(uniforms.lens,focal/aspect,focal)
+}
+function screen(p){
+ const v=sub(p,eye),s=focal*canvas.height/(2*dot(forward,v));
+ return [canvas.width/2+s*dot(v,right),canvas.height/2-s*dot(v,up),s]
+}
+function cheek(dx,dy){
+ const a=-.86+dx*.037, y=-.19+dy*.034;
+ let i=1;
+ while(i<skull.length-1 && skull[i][0]<y)i++;
+ const r=skull[i-1],s=skull[i],t=clip((y-r[0])/(s[0]-r[0]));
+ const [,w,d,z]=mix(r,s,t);
+ return [w*sin(a),y,z+d*cos(a)]
+}
+function limb(draw,a,b){
+ const v=sub(b,a),x=unit(cross(v,Z));draw(mix(a,b,.5),x,v,unit(cross(x,v)))
+}
+function arm(p,phase){
+ const shoulder=[-1.875,-2.45,6.2];
+ const t=phase,index=t*(data.track.length-1);
+ const j=min(data.track.length-2,Math.floor(index));
+ const [progress,bend,rise]=mix(data.track[j],data.track[j+1],index-j);
+ const k=1-progress;
+ const palm=add(p,[-.164-3.57*k-1.25*sin(k*PI),.027-clip(4*sin(data.elevation*PI/180),-2.4,2.4)*k+rise,.133+4.5*k+bend]);
+ const fingers=unit([.53-.94*k,.17,-1]),normal=unit(cross(Y,fingers)),side=cross(fingers,normal);
+ const wrist=sub(palm,mul(fingers,.44));
+ const mid=mix(shoulder,wrist,.5),line=sub(wrist,shoulder);
+ const bendDir=unit(cross(line,cross([-1,-1,0],line)));
+ const joint=add(mid,mul(bendDir,sqrt(max(.03,3.06**2-dot(line,line)/4))));
+ limb(upper,shoulder,joint);elbow(joint);limb(lower,joint,wrist);
+ hand(wrist,side,fingers,normal)
+}
+function backdrop(){ctx.clearRect(0,0,overlay.width,overlay.height)}
+const mint='#76ffdc',yellow='#ffbe4c',white='#ffffff';
+function mark(pos,radius,color,fill=false,dash=false){
+ const [x,y,s]=screen(pos);
+ ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=max(2,s*.019);
+ ctx.shadowColor='#04101e';ctx.shadowBlur=4;
+ if(dash)ctx.setLineDash([s*.052,s*.032]);
+ ctx.beginPath();ctx.arc(x,y,radius*s,0,2*PI);
+ if(fill)ctx.fill();else ctx.stroke();ctx.restore()
+}
+let data=null,start=0,frame=0;
+function render(ms){
+ const w=canvas.width,h=canvas.height;
+ gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ backdrop();
+ const show=!!data,finish=show?data.finish:0,delta=show?data.delta:0;
+ const uncertain=show && data.uncertain;
+ const miss=show && (abs(finish)>22 || abs(delta)>24);
+ const p=cheek(clip(finish,-22,22),clip(delta,-24,24));
+ const close=show?smooth((ms-2350)/1050):1;
+ const phase=clip((ms-320)/1600);
+ const target=cheek(0,0);
+ const center=mix([0,-1.07,3],show?[-.32,-.105,.32]:[0,-.42,0],close);
+ const orbit=show?-.99:-.55;
+ camera(center,(-1.35+.14*phase)*(1-close)+orbit*close,
+   (15.2*(1-close)+(show?5.74:7.15)*close)*max(1,1.15/aspect),.065);
+ defender();
+ if(show && close<.88){
+  player([0,0,6.2],mul(X,-1),Y,mul(Z,-1));table([0,0,3.1]);
+  const handPoint=miss?add(p,[-.75,0,0]):p;
+  arm(handPoint,phase-.54*smooth((ms-2140)/560))
+ }
+ mark(target,.25,mint);mark(target,.148,mint);mark(target,.037,mint,true);
+ if(show && phase>=1){
+  if(uncertain && data.path!=null){
+   const b=cheek(clip(data.path,-22,22),clip(delta,-24,24));
+   mark(b,.146,white,false,true)
+  }
+  if(!miss){
+   mark(p,.121,'#281807',true);mark(p,.099,yellow,true);mark(p,.035,white,true)
+  }else mark(p,.135,yellow,false,true)
+ }
+ const replay=show && close<1;
+ el('top').textContent=replay?'03  /  Replay':show?'04  /  Estimate':'01  /  Target';
+ el('tag').textContent=replay?'Slow motion':'Atlas  /  01';
+ message.textContent=!show?'Match your practice to center the target':
+   phase<1?'Third person   /   Your swing':
+   uncertain?(data.path==null?'Uncertain  ·  Path unavailable':'Uncertain  ·  Gold finish  /  White path'):
+   miss?'Outside the cheek area':
+   hypot(finish*.037*.9,delta*.034)<.25?'On target  ·  Estimated':'Off target  ·  Estimated';
+ el('bar').style.width=replay?min(100,ms/34)+'%':'0'
+}
+function resize(){
+ const scale=min(2.5,devicePixelRatio);
+ overlay.width=canvas.width=Math.round(innerWidth*scale);
+ overlay.height=canvas.height=Math.round(innerHeight*scale);
+ aspect=canvas.width/canvas.height;gl.viewport(0,0,canvas.width,canvas.height)
+}
+function animate(now){
+ render(now-start);
+ if(now-start<3400)frame=requestAnimationFrame(animate)
+}
+window.play=value=>{
+ cancelAnimationFrame(frame);data=value;
+ if(data){start=performance.now();frame=requestAnimationFrame(animate)}else render(0)
+};
+window.onresize=()=>{resize();render(performance.now()-start)};
+canvas.addEventListener('webglcontextrestored',()=>location.reload());
+resize();render(0);
+</script>
