@@ -1,0 +1,20 @@
+{
+  "dateLocal": "2026-12-22",
+  "checkout": "C:/dev/TicketTimeExpo/tmp/suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "package": "com.wellbuilt.motionrecorder",
+  "versionCode": 131,
+  "versionName": "0.7",
+  "sourceCommit": "50a3829602ed15dc3710c4afb10e96a115cca1b9",
+  "reservation": "android-release-v131",
+  "reservationTagObject": "d5ec26c9e754e5828d18b2b2bf8edc85afb4ae3e",
+  "reconciliation": "Installed v128 ancestor. v129 and v130 reserved and superseded before build as owner clarified no grip restrictions. No known store/cloud build. Fresh origin branches and tags, no remote-only recorder delta, desktop integration 1330f8a unchanged. Unpushed work unseen. Clean pushed registered source, tag verified. All changes under tools/motion-recorder.",
+  "buildMethod": "Local JDK 21 Android SDK 36 Gradle 8.14.3 wrapper --offline :app:assembleDebug :app:lintDebug",
+  "artifact": "tools/motion-recorder/test-output/motion-recorder-v131.apk",
+  "apkSha256": "7e547d5300323f0a7a8620e9fd6fda8121eb8564272661f2f7a8c24cff51561e",
+  "signingCertificateSha256": "fcbe5de33e950d8722e7ceac7955206696c22a3fbc45a1fcdcd81b093cdf3775",
+  "checks": "27 capture, 29 direction, 25 measurement, 149 angle and speed checks, delayed motion, free grip, still, gap and interruption, 7 Python tests. Previous 58 single files replay parity. Lint 0 errors 3 warnings (Gradle update, backup hint, UI localization). Verified existing single debug signer, alignment and package.",
+  "device": "S24 Ultra user 0 v131 installed base APK hash matches, 61 prior recordings verified by SHA256, Fold untouched. Confirmed separate controls and real v128 saved 3D comparison on phone (+15.7 vs +9.1 elevation, 41.6 overall, approximate). Separate live human practice and swing still to be tried. No external trajectory calibration."
+}
