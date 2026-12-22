@@ -1,0 +1,20 @@
+{
+  "dateLocal": "2026-12-22",
+  "checkout": "C:/dev/TicketTimeExpo/tmp/suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "package": "com.wellbuilt.motionrecorder",
+  "versionCode": 132,
+  "versionName": "0.8",
+  "sourceCommit": "70d8fa11c9bb8d2e0c23764f60a24b732650ed5c",
+  "reservation": "android-release-v132",
+  "reservationTagObject": "e29814a137f55069dd669645d6853cca20ce86c1",
+  "reconciliation": "Installed v131 ancestor. No known store/cloud version. Fresh origin branches and tags, no remote-only recorder changes. Unpushed work unseen. Clean pushed registered source and remote annotated reservation verified. Changes limited to tools/motion-recorder.",
+  "buildMethod": "Local JDK 21 Android SDK 36 Gradle 8.14.3 wrapper --offline :app:assembleDebug :app:lintDebug",
+  "artifact": "tools/motion-recorder/test-output/motion-recorder-v132.apk",
+  "apkSha256": "6d6b10c3e3420bb8ebf118d130a09dd48822a5c5315fe533292a6c31d37d8cd5",
+  "signingCertificateSha256": "fcbe5de33e950d8722e7ceac7955206696c22a3fbc45a1fcdcd81b093cdf3775",
+  "checks": "27 capture assertions, 29 direction, 25 measurement, 149 numeric angle/speed checks plus still, gap and interruption, 7 Python tests. Extended setup, delayed movement, interrupted finish and replay passed at 50/100/200 Hz. Five v131 traces with original cues: four held finishes, one still moving when file ended. Lint 0 errors, 3 warnings (Gradle update, backup hint, localization). Verified single existing debug signer, alignment and package.",
+  "device": "S24 Ultra user 0 v132 installed base APK SHA256 matches. Verified updated practice and swing UI and all 66 previous filenames retained. Live human test pending. Endpoint is a sensor estimate. Fold untouched."
+}
