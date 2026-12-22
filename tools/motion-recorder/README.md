@@ -2,7 +2,7 @@
 
 Independent native Android application: `com.wellbuilt.motionrecorder`. No production-app integration, account, server, analytics, network permission or automatic upload. Minimum Android 8 / API 26. Android source is Java; the only build dependency is the Android Gradle plugin. iOS is researched, not implemented.
 
-Standalone test version **1.1 / code 135**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
+Standalone test version **1.2 / code 136**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
 
 ## Cheek target and third-person replay
 

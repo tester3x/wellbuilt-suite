@@ -188,6 +188,12 @@ function cheek(dx,dy){
 function limb(draw,a,b){
  const v=sub(b,a),x=unit(cross(v,Z));draw(mix(a,b,.5),x,v,unit(cross(x,v)))
 }
+// The thumb and index finger are on local -X, fingers extend along +Y.
+// Project up perpendicular to the fingers before mirroring the whole scene.
+function poseHand(wrist,fingers,vertical,scale){
+ const normal=unit(cross(fingers,vertical)),side=cross(fingers,normal);
+ hand(wrist,mul(side,scale),mul(fingers,scale),mul(normal,scale))
+}
 function arm(p,phase){
  const shoulder=[-1.875,-2.45,6.2];
  const t=phase,index=t*(data.track.length-1);
@@ -195,13 +201,15 @@ function arm(p,phase){
  const [progress,bend,rise]=mix(data.track[j],data.track[j+1],index-j);
  const k=1-progress;
  const palm=add(p,[-.164-3.57*k-1.25*sin(k*PI),.027-clip(4*sin(data.elevation*PI/180),-2.4,2.4)*k+rise,.133+4.5*k+bend]);
- const fingers=unit([.53-.94*k,.17,-1]),normal=unit(cross(Y,fingers)),side=cross(fingers,normal);
+ // Roll onto the cheek tangent so the fingertips clear the head at contact.
+ const tangent=unit([-max(0,p[2]),.14,min(-.18,p[0])]);
+ const fingers=unit(mix([-.41,.17,-1],tangent,smooth(progress)));
  const wrist=sub(palm,mul(fingers,.44));
  const mid=mix(shoulder,wrist,.5),line=sub(wrist,shoulder);
  const bendDir=unit(cross(line,cross([-1,-1,0],line)));
  const joint=add(mid,mul(bendDir,sqrt(max(.03,3.06**2-dot(line,line)/4))));
  limb(upper,shoulder,joint);elbow(joint);limb(lower,joint,wrist);
- hand(wrist,side,fingers,normal)
+ poseHand(wrist,fingers,Y,1)
 }
 function backdrop(){ctx.clearRect(0,0,overlay.width,overlay.height)}
 const mint='#76ffdc',yellow='#ffbe4c',white='#ffffff';
@@ -234,8 +242,8 @@ function drawGuide(target){
   // Unproject the cursor into a plane in front of the face.
   const depth=4.8, ratio=2*depth/(canvas.height*focal);
   const palm=add(add(eye,mul(forward,depth)),add(mul(right,(x-canvas.width/2)*ratio),mul(up,(canvas.height/2-y)*ratio)));
-  const dir=unit(add(right,mul(up,.27))),sideAxis=cross(dir,forward);
-  hand(sub(palm,mul(dir,.19)),mul(sideAxis,.42),mul(dir,.42),mul(forward,.42));
+  const dir=unit(add(right,mul(up,.27)));
+  poseHand(sub(palm,mul(dir,.19)),dir,up,.42);
  }
 }
 
