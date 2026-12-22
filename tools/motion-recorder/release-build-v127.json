@@ -1,0 +1,26 @@
+{
+  "dateLocal": "2026-12-21",
+  "checkout": "C:/dev/TicketTimeExpo/tmp/suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "package": "com.wellbuilt.motionrecorder",
+  "versionCode": 127,
+  "versionName": "0.3",
+  "sourceCommit": "929b5427d4d60c7bdf6ab6480b89764ee4964d0a",
+  "reservation": "android-release-v127",
+  "reservationTagObject": "ccadb04b4b8d0c4a6fb3584dca3ff1fa45dbf566",
+  "previous": "v126 installed, highest prior local APK and remote reservation 126, standalone local debug app with no known store or cloud release.",
+  "reconciliation": "Fetched origin branches and tags. v126 ancestor. Desktop integration/wbs-loads-and-yard-20260924 at 1330f8a42023f57360eaf133af91fbe232797fbd has one unrelated type-check commit. No unmerged recorder changes on origin. Unpushed other-machine work not visible. Full delta confined to tools/motion-recorder. Clean pushed source and remote annotated tag verified.",
+  "buildMethod": "Registered home JDK 21 Android SDK 36 gradlew.bat --offline :app:assembleDebug :app:lintDebug (Gradle 8.14.3, AGP 8.10.1). No cloud build.",
+  "artifact": "tools/motion-recorder/test-output/motion-recorder-v127.apk",
+  "apkSha256": "80f59284c2fd3ed9d12190d227074c009c24559059fbdc803298944ac0538bc8",
+  "signingCertificateSha256": "fcbe5de33e950d8722e7ceac7955206696c22a3fbc45a1fcdcd81b093cdf3775",
+  "checks": [
+    "27 capture, 29 Java direction, 25 measurement checks and 7 Python tests passed. API 36 compilation passed, 6 deprecations.",
+    "Java versus Python on all 52 files including 43 directional outputs, 6 short and 3 still. Synthetic acceleration and braking with offset at 50/100/200 Hz.",
+    "Lint 0 errors and 2 warnings (Gradle version and legacy backup hint). Verified aapt, existing single v2 signer and 16 KiB zipalign."
+  ],
+  "device": "S24 Ultra SM-S928U user 0 in-place update. Version and installed base APK SHA256 matched. All 52 prior SHA256s unchanged. Fold untouched.",
+  "acceptance": "Rightward saved replay 0.20 m/s estimated peak speed and 1.06 m/s² peak linear acceleration, visually verified. New guided stationary test auto-saved and cleared both fields. No external speed calibration or new human sweep verified for v127."
+}
