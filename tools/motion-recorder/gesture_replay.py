@@ -39,6 +39,22 @@ def predict(samples, window=0.5, floor=0.06, lead=4.0):
     first = start + hits[0]
     # Give the initial push time to develop. A global peak can be braking.
     best = first + np.argmax(strength[first:first + n])
+    # A marginal push can be a setup motion. Allow one extra window, but
+    # only switch for a sustained, substantially stronger signed component.
+    strong = 1.5 * threshold
+    if strength[best] < strong:
+        cutoff = max(strong, 1.25 * strength[best])
+        later = means[first + n:first + 2*n]
+        hold = max(2, round(0.06 / np.median(dt)) + 1)
+        if len(later) >= hold:
+            runs = np.lib.stride_tricks.sliding_window_view(later, hold, axis=0)
+            sustained = (runs.min(axis=2) >= cutoff) | (runs.max(axis=2) <= -cutoff)
+            sustained &= (abs(runs) == abs(runs).max(axis=1, keepdims=True)).all(axis=2)
+            # Use the peak inside the earliest confirmed run, before braking.
+            confirmed = np.flatnonzero(sustained.any(axis=1))
+            if confirmed.size:
+                begin = first + n + confirmed[0]
+                best = begin + np.argmax(strength[begin:begin + hold])
     x, y = means[best]
     if abs(x) > abs(y):
         direction = "right" if x > 0 else "left"
