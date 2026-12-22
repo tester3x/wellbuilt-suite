@@ -24,7 +24,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private HandlerThread thread;
     private Handler worker;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private Capture capture; // Worker-thread only. Sensor callbacks use that same queue.
+    private volatile Capture capture; // Only worker accesses contents. UI checks presence.
     private String orientationReading = "Orientation: awaiting rotation-vector event (or unavailable).\n";
     private File activeFile, exportFile;
     private volatile boolean busy, resumed;
@@ -32,7 +32,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private volatile String message = "Ready. Start a capture to see live motion.", summary = "";
     private String capabilities;
     private TextView state, readings;
-    private Button start, stop, exports;
+    private Button start, stop, exports, test, replay;
+    private TextView result;
+    private volatile String direction = "Ready";
+    private volatile long guidedStart;
+    private final Runnable guidedStop = () -> stopCapture("direction_test");
     private EditText label;
     private Spinner rate;
     private TraceView trace;
@@ -40,7 +44,17 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             state.setText(message); readings.setText(summary);
-            start.setEnabled(!busy); stop.setEnabled(busy); exports.setEnabled(!busy);
+            long since = guidedStart;
+            String display = direction;
+            if (since != 0) {
+                long elapsed = (SystemClock.elapsedRealtimeNanos()-since)/1000000;
+                long remaining = Direction.LEAD_MS - elapsed;
+                display = remaining > 0 ? "Hold still · " + ((remaining+999)/1000)
+                    : elapsed < Direction.LEAD_MS+2000 ? "MOVE" : "Hold still";
+            }
+            if (!display.contentEquals(result.getText())) result.setText(display);
+            test.setEnabled(!busy); replay.setEnabled(!busy);
+            start.setEnabled(!busy); stop.setEnabled(capture != null); exports.setEnabled(!busy);
             rate.setEnabled(!busy); label.setEnabled(!busy);
             if (!busy) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             trace.invalidate();
@@ -73,12 +87,22 @@ public final class MainActivity extends Activity implements SensorEventListener 
             return insets;
         });
         text(body,"Motion Recorder",26);
+        result = text(body,direction,30);
+        result.setGravity(Gravity.CENTER);
+        result.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        result.setBackgroundColor(0xff103646);
+        result.setTextColor(0xffffffff);
+        result.setPadding(12,28,12,28);
+        result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        test = button(body,"Test direction", v -> { scroll.scrollTo(0,0); begin(true); });
+        text(body,"Hold upright, screen facing you. Wait for MOVE, make one gentle sweep, then hold still. The test saves automatically.",16);
         text(body,"Controlled air gestures only. Keep a firm grip and clear space. No contact tests. Acceleration is not impact force.",16);
         label = new EditText(this); label.setHint("Trial label: right sweep, slow, folded…"); label.setSingleLine(true); body.addView(label);
         rate = spinner(body, new String[]{"100 Hz requested", "50 Hz requested", "200 Hz requested"});
-        start = button(body,"Start recording", v -> begin());
+        start = button(body,"Start recording", v -> begin(false));
         stop = button(body,"Stop and save", v -> worker.post(() -> stopCapture("user_stop")));
-        exports = button(body,"Export a saved CSV…", v -> chooseCapture());
+        replay = button(body,"Check saved direction…", v -> chooseCapture(true));
+        exports = button(body,"Export a saved CSV…", v -> chooseCapture(false));
         state = text(body,message,16);
         Spinner graph = spinner(body,new String[]{"Acceleration · m/s²", "Gyroscope · rad/s", "Linear acceleration · m/s²", "Rotation vector · unitless", "Uncalibrated acceleration · m/s²", "Uncalibrated gyro · rad/s"});
         graph.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -110,13 +134,17 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
     private File captureDir() { return new File(getNoBackupFilesDir(),"captures"); }
 
-    private void begin() {
+    private void begin(boolean guided) {
         if (busy) return;
+        int displayRotation = getWindowManager().getDefaultDisplay().getRotation();
+        if (guided && displayRotation != Surface.ROTATION_0) {
+            direction = "Use upright portrait"; return;
+        }
+        direction = guided ? "Get ready" : "Recording";
         busy = true; start.setEnabled(false); exports.setEnabled(false);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         int interval = new int[]{10000,20000,5000}[rate.getSelectedItemPosition()];
         String trial = label.getText().toString();
-        int displayRotation = getWindowManager().getDefaultDisplay().getRotation();
         worker.post(() -> {
             if (!resumed) { busy = false; return; }
             try {
@@ -149,7 +177,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 summary = ""; trace.reset(UNITS[graphIndex]); message = "Recording · " + trial;
                 orientationReading = "Orientation: awaiting rotation-vector event (or unavailable).\n";
                 message += "\n" + registration;
-                worker.postDelayed(limit,60000);
+                if (guided) {
+                    guidedStart = startNs;
+                    worker.postDelayed(guidedStop,Direction.TEST_MS);
+                } else worker.postDelayed(limit,60000);
             } catch (Exception e) { failCapture(e); }
         });
     }
@@ -183,29 +214,47 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
     private void stopCapture(String reason) {
         manager.unregisterListener(this); worker.removeCallbacks(limit);
+        worker.removeCallbacks(guidedStop);
+        guidedStart = 0;
         if (capture != null) {
             try {
                 summary = capture.summary() + orientationReading; capture.finish(reason);
                 File complete = new File(activeFile.getParentFile(),activeFile.getName().replace(".partial.csv",".csv"));
                 if (!activeFile.renameTo(complete)) throw new IOException("Saved data but could not finalize filename");
                 message = "Saved · " + reason + "\n" + complete.getName();
-            } catch (IOException e) { message = "Save incomplete: " + e.getMessage() + ". Partial capture remains exportable."; }
+                showDirection(complete);
+            } catch (IOException e) { direction = "Save incomplete"; message = "Save incomplete: " + e.getMessage() + ". Partial capture remains exportable."; }
             finally { capture = null; }
         }
         busy = false;
     }
     private void failCapture(Exception e) {
+        worker.removeCallbacks(guidedStop); guidedStart = 0; direction = "Capture error";
         manager.unregisterListener(this); worker.removeCallbacks(limit);
         if (capture != null) { try { capture.close(); } catch (IOException ignored) {} capture = null; }
         busy = false; message = "Capture error: " + e.getMessage() + ". Any partial file is available under Export.";
     }
 
-    private void chooseCapture() {
+    private void showDirection(File file) {
+        direction = "Checking…";
+        try { direction = Direction.read(file); }
+        catch (IOException e) { direction = "Cannot read recording"; }
+    }
+    private void chooseCapture(boolean check) {
+        if (busy) return;
         File[] files = captureDir().listFiles((d,n) -> n.endsWith(".csv"));
         if (files == null || files.length == 0) { message = "No saved captures yet."; return; }
         Arrays.sort(files,Comparator.comparing(File::getName).reversed());
         String[] names = new String[files.length]; for (int i=0;i<files.length;i++) names[i]=files[i].getName();
         new AlertDialog.Builder(this).setTitle("Choose capture (partial = interrupted)").setItems(names,(d,i) -> {
+            if (check) {
+                busy = true;
+                worker.post(() -> {
+                    try { message = "Replay · " + files[i].getName(); showDirection(files[i]); }
+                    finally { busy = false; }
+                });
+                return;
+            }
             exportFile=files[i];
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/csv")
                 .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,files[i].getName());

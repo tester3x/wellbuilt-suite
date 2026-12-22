@@ -2,9 +2,15 @@
 
 Independent native Android application: `com.wellbuilt.motionrecorder`. No production-app integration, account, server, analytics, network permission or automatic upload. Minimum Android 8 / API 26. Android source is Java; the only build dependency is the Android Gradle plugin. iOS is researched, not implemented.
 
-Standalone test version: **0.1 / code 125**. See [RECEIPT.md](RECEIPT.md) for the actual committed, reserved, built and verified state. Installation and physical-device acceptance remain Mike's next steps; source compilation alone is not device acceptance.
+Standalone test version **0.2 / code 126**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
 
-## Using a future verified test APK
+## Test a direction
+
+Hold the S24 upright in portrait with the screen facing you. Tap **Test direction**, stay still for four seconds, then make one gentle air sweep when **MOVE** appears. Hold still at the end. After nine seconds the recording saves automatically and the top panel shows the estimated direction. No contact, force or distance target is needed.
+
+**Check saved direction** analyzes a local recording without modifying it. Manual recording also shows a result after saving. Use the same four-second still start for both. A short recording, missing data or no clear sweep can yield no direction. The estimator assumes one cardinal sweep and can mistake handling for motion. It does not recognize grip slips. See [replay notes](GESTURE-REPLAY.md) for test limits.
+
+## Manual capture
 
 1. Start on the Galaxy S24 after a separately authorized installation. Open **Motion Recorder**. Read the sensor capability list; do not assume all streams exist. Save the build receipt with the trial results.
 2. Keep a firm grip in clear space. Use gentle, controlled air gestures only, with no contact with a person or object. Avoid speed/strength contests. For Z Fold comparisons, record the fold state and grip and keep them fixed throughout a trial.
