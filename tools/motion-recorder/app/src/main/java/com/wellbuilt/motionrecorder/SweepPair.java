@@ -108,9 +108,10 @@ final class SweepPair {
                 throw new IllegalArgumentException("Sensor gap");
             double[] acc=rotate(a,b,t,row[1],row[2],row[3]);
             if (previous==null && right!=null) {
-                double[] up=rotate(a,b,t,0,1,0);
-                if (up[2]<0.60) throw new IllegalArgumentException("Practice upright");
                 double[] x=rotate(a,b,t,1,0,0);
+                // If the phone's short edge points vertically, use the long edge
+                // for the initial camera heading only. Scoring stays in world axes.
+                if (Math.hypot(x[0],x[1])<0.4) x=rotate(a,b,t,0,1,0);
                 double h=Math.hypot(x[0],x[1]);
                 right[0]=x[0]/h; right[1]=x[1]/h;
             }

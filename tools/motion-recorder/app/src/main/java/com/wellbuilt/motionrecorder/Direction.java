@@ -45,6 +45,7 @@ final class Direction {
         if (file.getName().endsWith(".partial.csv")) return new Result("Incomplete recording");
         List<double[]> rows = new ArrayList<>();
         String last = "";
+        boolean portrait=true;
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                 new FileInputStream(file), StandardCharsets.UTF_8))) {
             String line;
@@ -58,8 +59,8 @@ final class Direction {
                     try { return new Result(SweepPair.read(file)); }
                     catch (IllegalArgumentException e) { return new Result(e.getMessage()); }
                 }
-                if (line.startsWith("# requested_interval_us=") && !line.endsWith("display_rotation=0"))
-                    return new Result("Use upright portrait");
+                if (line.startsWith("# requested_interval_us=")) portrait=line.endsWith("display_rotation=0");
+                if (!portrait && line.equals(Capture.HEADER.trim())) return new Result("Use upright portrait");
                 if (!line.startsWith("linear,")) continue;
                 String[] f = line.split(",", -1);
                 if (f.length != 14) return new Result(BAD);

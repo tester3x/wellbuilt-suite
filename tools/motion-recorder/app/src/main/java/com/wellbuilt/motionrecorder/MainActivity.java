@@ -85,7 +85,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                     : elapsed < Direction.LEAD_MS+2000 ? "MOVE" : "Hold still";
                 if (paired) {
                     long cue=cueNs;
-                    if (cue==0) display=elapsed<2500 ? (finalStep?"Change grip":"Get set") : "Hold still for tone";
+                    if (cue==0) display=elapsed<2500 ? "Get set" : "Hold still for tone";
                     else display=detectedNs==0 || elapsed-detectedNs/1000000<1800 ?
                         (finalStep?"SWING":"PRACTICE") : "Hold still";
                 }
@@ -147,9 +147,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
         arcs = new ArcView(this);
         body.addView(arcs,new LinearLayout.LayoutParams(-1,(int)(240*getResources().getDisplayMetrics().density)));
         reference=getPreferences(MODE_PRIVATE).getString("practice","");
-        compare = button(body,"1   Practice in portrait", v -> { scroll.scrollTo(0,0); begin(true,true,false); });
-        swing = button(body,"2   Swing with any grip", v -> { scroll.scrollTo(0,0); begin(true,true,true); });
-        text(body,"Take your time between steps. Each time, get set and hold still until the long tone. Make one gentle air sweep, then hold until the double beep. Repeat either step anytime.",15);
+        compare = button(body,"1   Practice", v -> { scroll.scrollTo(0,0); begin(true,true,false); });
+        swing = button(body,"2   Compare swing", v -> { scroll.scrollTo(0,0); begin(true,true,true); });
+        text(body,"Use any comfortable grip for both steps. Hold still until the long tone, make one gentle air sweep, then hold until the double beep. Repeat either step anytime.",15);
         test = button(body,"Test direction", v -> { scroll.scrollTo(0,0); begin(true); });
         text(body,"Hold upright, screen facing you. Wait for MOVE, make one gentle sweep, then hold still. The test saves automatically.",16);
         text(body,"Keep a firm grip in clear space. Air gestures only. Speed assumes a still start and finish. Intensity is peak linear acceleration, not impact force.",15);
@@ -205,7 +205,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private void begin(boolean guided, boolean pair, boolean actual) {
         if (busy) return;
         int displayRotation = getWindowManager().getDefaultDisplay().getRotation();
-        if (guided && !actual && displayRotation != Surface.ROTATION_0) {
+        if (guided && !pair && displayRotation != Surface.ROTATION_0) {
             direction = new Direction.Result("Use upright portrait"); return;
         }
         if (pair) {
