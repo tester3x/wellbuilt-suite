@@ -48,7 +48,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private TextView result;
     private volatile Direction.Result direction = new Direction.Result("Ready");
     private Direction.Result displayed;
-    private TextView speed, intensity;
+    private TextView speed, intensity, power;
+    private Button profileButton;
+    private SwingPower.Profile profile;
     private volatile long guidedStart;
     private final Runnable guidedStop = () -> stopCapture("direction_test");
     private EditText label;
@@ -80,6 +82,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                         p.practice.elevation, p.swing.elevation, p.separation)
                         + (p.swing.approximate || p.practice.approximate ? "\nApproximate · movement before cue" : ""));
                 }
+                showPower(reading);
                 speed.setText(metric("Est. peak speed", reading.speed, "m/s"));
                 intensity.setText(metric("Intensity", reading.intensity, "m/s²"));
             }
@@ -100,6 +103,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 }
             }
             if (!display.contentEquals(result.getText())) result.setText(display);
+            profileButton.setEnabled(!busy);
             test.setEnabled(!busy); replay.setEnabled(!busy);
             boolean active = paired && capture != null;
             compare.setEnabled(!busy || active);
@@ -171,6 +175,29 @@ public final class MainActivity extends Activity implements SensorEventListener 
         body.addView(metrics);
         speed = metricView(metrics);
         intensity = metricView(metrics);
+        power=text(body,"",17);
+        power.setGravity(Gravity.CENTER);
+        power.setPadding(6,16,6,16);
+        power.setBackgroundColor(0xff0b2936);
+        power.setTextColor(0xffffc35e);
+        LinearLayout tools=new LinearLayout(this);
+        body.addView(tools);
+        profileButton=button(tools,"Set height & weight",v -> editProfile());
+        profileButton.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1.25f));
+        profileButton.setTextSize(14);
+        profileButton.setAllCaps(false);
+        replay=button(tools,"Saved swings",v -> {scroll.scrollTo(0,0);chooseCapture(true);});
+        replay.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
+        replay.setTextSize(14);
+        replay.setAllCaps(false);
+        SharedPreferences prefs=getPreferences(MODE_PRIVATE);
+        int inches=prefs.getInt("heightInches",0);
+        if (inches>0) {
+            try { profile=new SwingPower.Profile(inches/12,inches%12,
+                Double.parseDouble(prefs.getString("weightLb",""))); }
+            catch (IllegalArgumentException ignored) { profile=null; }
+        }
+        showPower(direction);
         arcs = new ArcView(this);
         reference=getPreferences(MODE_PRIVATE).getString("practice","");
         compare = button(body,"1   Practice", v -> { scroll.scrollTo(0,0);
@@ -187,7 +214,6 @@ public final class MainActivity extends Activity implements SensorEventListener 
         rate = spinner(body, new String[]{"100 Hz requested", "50 Hz requested", "200 Hz requested"});
         start = button(body,"Start recording", v -> begin(false));
         stop = button(body,"Stop and save", v -> worker.post(() -> stopCapture("user_stop")));
-        replay = button(body,"Check saved motion…", v -> { scroll.scrollTo(0,0); chooseCapture(true); });
         exports = button(body,"Export a saved CSV…", v -> chooseCapture(false));
         state = text(body,message,16);
         Spinner graph = spinner(body,new String[]{"Acceleration · m/s²", "Gyroscope · rad/s", "Linear acceleration · m/s²", "Rotation vector · unitless", "Uncalibrated acceleration · m/s²", "Uncalibrated gyro · rad/s"});
@@ -206,6 +232,90 @@ public final class MainActivity extends Activity implements SensorEventListener 
             String pending = saved.getString("export");
             if (pending != null && new File(pending).getName().equals(pending)) exportFile = new File(captureDir(),pending);
         }
+    }
+
+    private void showPower(Direction.Result reading) {
+        profileButton.setText(profile==null?"Set height & weight":"Edit  ·  "+profile.label());
+        if (profile==null) {
+            power.setText("Add a profile to see virtual power");
+            return;
+        }
+        SwingPower value=reading.ramp==null?null:reading.ramp.estimate(profile);
+        if (value==null) {
+            power.setText(reading.ramp==null?"Virtual power  —  ·  Energy  —":"Power unavailable · short acceleration");
+            return;
+        }
+        power.setText(String.format(Locale.US,
+            "Virtual power  %.1f W    ·    Peak energy  %.1f J\n%.0f cm in %.0f ms before peak speed",
+            value.watts,value.joules,100*value.meters,1000*value.seconds));
+    }
+
+    private EditText entry(LinearLayout parent,String name,String initial,boolean decimal) {
+        EditText field=new EditText(this);
+        field.setHint(name);
+        field.setContentDescription(name);
+        field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        field.setSingleLine(true);
+        field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER |
+            (decimal?android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL:0));
+        field.setText(initial);
+        field.setSelectAllOnFocus(true);
+        parent.addView(field,new LinearLayout.LayoutParams(0,-2,1));
+        return field;
+    }
+
+    private void setProfile(SwingPower.Profile value) {
+        SharedPreferences.Editor edit=getPreferences(MODE_PRIVATE).edit();
+        if (value==null) edit.remove("heightInches").remove("weightLb");
+        else edit.putInt("heightInches",value.inches).putString("weightLb",Double.toString(value.pounds));
+        edit.apply();
+        profile=value;
+        showPower(direction);
+    }
+
+    private void editProfile() {
+        if (busy) return;
+        LinearLayout form=new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        int pad=(int)(20*getResources().getDisplayMetrics().density);
+        form.setPadding(pad,0,pad,0);
+        LinearLayout units=new LinearLayout(this);
+        form.addView(units);
+        for (String unit:new String[]{"Feet","Inches","Weight (lb)"}) {
+            TextView heading=text(units,unit,15);
+            heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        }
+        LinearLayout fields=new LinearLayout(this);
+        form.addView(fields);
+        EditText feet=entry(fields,"Feet",profile==null?"":String.valueOf(profile.inches/12),false);
+        EditText inches=entry(fields,"Inches",profile==null?"":String.valueOf(profile.inches%12),false);
+        EditText pounds=entry(fields,"Pounds",profile==null?"":
+            java.math.BigDecimal.valueOf(profile.pounds).stripTrailingZeros().toPlainString(),true);
+        TextView error=text(form,"",14);
+        error.setTextColor(0xffab2e22);
+        error.setVisibility(View.GONE);
+        text(form,"Saved on this phone only. Past swings use your current profile.",15);
+        text(form,"Game estimate using 5% of weight as moving mass and up to 20% of height as travel before peak speed. Real impact force and muscle power are unknown.",14);
+        ScrollView scroll=new ScrollView(this);
+        scroll.addView(form);
+        AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("Player profile")
+            .setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Save",null);
+        if (profile!=null) builder.setNeutralButton("Clear",(d,i)->setProfile(null));
+        AlertDialog dialog=builder.create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            try {
+                String extra=inches.getText().toString().trim();
+                SwingPower.Profile value=new SwingPower.Profile(
+                    Integer.parseInt(feet.getText().toString().trim()),extra.isEmpty()?0:Integer.parseInt(extra),
+                    Double.parseDouble(pounds.getText().toString().trim().replace(',','.')));
+                setProfile(value);
+                dialog.dismiss();
+            } catch (IllegalArgumentException e) {
+                error.setText(e instanceof NumberFormatException?"Enter feet and weight. Inches can be blank.":e.getMessage());
+                error.setVisibility(View.VISIBLE);
+            }
+        });
     }
 
     private static String metric(String name, double value, String unit) {

@@ -15,9 +15,11 @@ final class Direction {
         final double speed, intensity;
         final SweepPair pair;
         final boolean practice;
+        SwingPower.Ramp ramp;
         int hand;
         String trace;
         Result(SweepPair.Stroke p) {
+            ramp=p.ramp;
             hand=p.hand; trace=p.trace;
             title=String.format(Locale.US,"%s%+.1f°",trace==null?"Practice ":hand==0?"Unclear ":HandGuide.name(hand)+"   ",p.elevation);
             practice=true;
@@ -28,12 +30,18 @@ final class Direction {
         Result(SweepPair pair) {
             practice=false;
             this.pair = pair;
+            ramp=pair.swing.ramp;
             hand=pair.swing.hand;
             double d = pair.difference;
             title = (hand==0?"":HandGuide.name(hand)+" · ")+(Math.abs(d)<0.5 ? "Same elevation" :
                 String.format(Locale.US,"%.0f° %s", Math.abs(d), d>0?"higher":"lower"));
             speed = pair.swing.speed;
             intensity = pair.swing.intensity;
+        }
+        Result(String title,SweepPair.Stroke s) {
+            this(title,s.speed,s.intensity);
+            ramp=s.ramp;
+            hand=s.hand;
         }
         Result(String title) { this(title, Double.NaN, Double.NaN); }
         Result(String title, double speed, double intensity) {
@@ -169,10 +177,16 @@ final class Direction {
         double t0 = rows.get(lo)[0];
         double bias = velocity[hi-lo] / (rows.get(hi)[0]-t0);
         double speed = 0;
+        int peakIndex=0;
         for (int i=lo; i<=hi; i++) {
             double corrected = velocity[i-lo] - bias*(rows.get(i)[0]-t0);
-            speed = Math.max(speed, Integer.signum(axis)*corrected);
+            velocity[i-lo]=Math.max(0,Integer.signum(axis)*corrected);
+            if (velocity[i-lo]>speed) { speed=velocity[i-lo]; peakIndex=i-lo; }
         }
-        return new Result(title, speed, peak);
+        Result result=new Result(title,speed,peak);
+        double[] times=new double[peakIndex+1];
+        for (int i=0;i<=peakIndex;i++) times[i]=rows.get(i+lo)[0];
+        result.ramp=new SwingPower.Ramp(times,java.util.Arrays.copyOf(velocity,times.length));
+        return result;
     }
 }

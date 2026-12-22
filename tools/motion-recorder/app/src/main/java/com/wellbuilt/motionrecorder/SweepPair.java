@@ -31,6 +31,7 @@ final class SweepPair {
         final double speed, intensity, elevation;
         final boolean approximate;
         int hand;
+        SwingPower.Ramp ramp;
         String trace;
         Stroke(double[][] path, double[] v, double peak, boolean approximate) {
             this.approximate=approximate;
@@ -183,6 +184,7 @@ final class SweepPair {
         double[][] path=new double[n][3];
         double[] residual=velocities.get(n-1).clone();
         double[] best=new double[3];
+        int peakIndex=0;
         double t0=times.get(0);
         for (int j=1;j<n;j++) {
             double[] v=velocities.get(j), before=velocities.get(j-1);
@@ -191,11 +193,18 @@ final class SweepPair {
                 v[k]-=residual[k]*(t-t0)/(last-t0);
                 path[j][k]=path[j-1][k]+0.5*(v[k]+before[k])*(t-times.get(j-1));
             }
-            if (t>=cue && norm(v)>norm(best)) best=v;
+            if (t>=cue && norm(v)>norm(best)) { best=v; peakIndex=j; }
         }
         if (norm(best)<Math.max(0.045,0.28*rms) || peak<0.15)
             throw new IllegalArgumentException("No clear "+name);
-        return new Stroke(path,best,peak,approximate);
+        Stroke stroke=new Stroke(path,best,peak,approximate);
+        double[] ts=new double[peakIndex+1], speeds=new double[peakIndex+1];
+        for (int i=0;i<=peakIndex;i++) {
+            ts[i]=times.get(i);
+            speeds[i]=norm(velocities.get(i));
+        }
+        stroke.ramp=new SwingPower.Ramp(ts,speeds);
+        return stroke;
     }
 
     private static final class Samples {
@@ -289,7 +298,7 @@ final class SweepPair {
             return new Direction.Result(p);
         }
         if (current.frame!=null) {
-            if (current.hand==0) return new Direction.Result("Hand unclear · retry");
+            if (current.hand==0) return new Direction.Result("Hand unclear · retry",current.relativeStroke(0,"swing"));
             String match=current.hand>0?current.right:current.left;
             if (!match.isEmpty()) current.reference=match;
         }
@@ -303,7 +312,7 @@ final class SweepPair {
             if (base.frame==null || current.frame==null)
                 throw new IllegalArgumentException("Record a new practice");
             if (current.hand!=base.hand)
-                return new Direction.Result(HandGuide.name(current.hand)+" · practice first");
+                return new Direction.Result(HandGuide.name(current.hand)+" · practice first",current.relativeStroke(0,"swing"));
             double yaw=FinishFrame.yaw(base.frame,current.frame);
             boolean aligned=Double.isFinite(yaw);
             Stroke p=base.relativeStroke(0,"practice");

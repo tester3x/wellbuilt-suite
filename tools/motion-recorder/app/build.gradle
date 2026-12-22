@@ -8,8 +8,8 @@ android {
         minSdk 26
         targetSdk 36
         // Repository-wide reservation sequence; independent of the Suite app version.
-        versionCode 136
-        versionName '1.2'
+        versionCode 137
+        versionName '1.3'
     }
     signingConfigs {
         debug {
