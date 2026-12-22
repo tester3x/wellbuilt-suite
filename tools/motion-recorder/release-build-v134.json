@@ -1,0 +1,20 @@
+{
+  "dateLocal": "2026-12-22",
+  "checkout": "C:/dev/TicketTimeExpo/tmp/suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "package": "com.wellbuilt.motionrecorder",
+  "versionCode": 134,
+  "versionName": "1.0",
+  "sourceCommit": "646e81d4d70bdfe4a1b294c378ba00308554c6b4",
+  "reservation": "android-release-v134",
+  "reservationTagObject": "15f9f9a830ed371d63331b53384ae8dfa8b8cb4d",
+  "reconciliation": "Installed v133 ancestor. No known store/cloud version. Fresh origin branches and tags, no remote-only recorder changes. Unpushed work unseen. Clean pushed registered source and remote annotated reservation verified. Changes limited to tools/motion-recorder.",
+  "buildMethod": "Local JDK 21 Android SDK 36 Gradle 8.14.3 wrapper --offline :app:assembleDebug :app:lintDebug",
+  "artifact": "tools/motion-recorder/test-output/motion-recorder-v134.apk",
+  "apkSha256": "e20e1cc0024dbc88ddeb9279c720d275f1c8c27cd384077a76b4ef61bad0c2fa",
+  "signingCertificateSha256": "fcbe5de33e950d8722e7ceac7955206696c22a3fbc45a1fcdcd81b093cdf3775",
+  "checks": "27 capture, 29 direction, 25 measurement, 149 numeric checks, holds, reverse gyro, rotation, disagreement, gap, replay trajectory and unsupported reference tests, 7 Python tests. Replayed 4 comparisons from six verified S24 files. Lint 0 errors, 6 warnings (Gradle version, backup hint, two localization, two portrait lock). Verified single existing debug signer, alignment and package.",
+  "device": "S24 Ultra user 0 v134 installed APK SHA256 matches. All 77 prior filenames retained. Observed portrait request, 3D opponent, slow-motion third person replay and gold marker below target for 014411, practice 30.9, swing 15.3 degrees. Simulated hit mapping, fixed avatar hand, live user motion pending. Fold untouched."
+}
