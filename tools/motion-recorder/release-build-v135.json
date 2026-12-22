@@ -1,0 +1,20 @@
+{
+  "dateLocal": "2026-12-22",
+  "checkout": "C:/dev/TicketTimeExpo/tmp/suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "package": "com.wellbuilt.motionrecorder",
+  "versionCode": 135,
+  "versionName": "1.1",
+  "sourceCommit": "f360077a1eb3594f4a8caa8c41c8a8289763f98d",
+  "reservation": "android-release-v135",
+  "reservationTagObject": "3c94f09b3415be9c53cc0510c612c193f488bf03",
+  "reconciliation": "Installed v134 ancestor. No known store/cloud version. Fresh origin branches and tags, no remote-only recorder changes. Unpushed work unseen. Clean pushed registered source and remote annotated reservation verified. Changes limited to tools/motion-recorder.",
+  "buildMethod": "Local JDK 21 Android SDK 36 Gradle 8.14.3 wrapper --offline :app:assembleDebug :app:lintDebug",
+  "artifact": "tools/motion-recorder/test-output/motion-recorder-v135.apk",
+  "apkSha256": "e046040f8ccd71248f8de2d1defbd2356a8b964242d342c3e7db8f74d3319e12",
+  "signingCertificateSha256": "fcbe5de33e950d8722e7ceac7955206696c22a3fbc45a1fcdcd81b093cdf3775",
+  "checks": "27 capture, 29 direction, 25 measurement, 149 numeric checks, holds, reverse gyro, rotation, disagreement, gap, replay, synthetic setup/live/saved hand in both directions at 50/100/200 Hz and ambiguity, 7 Python tests. Four known right-hand S24 CSVs classified right and four synthetic reflections classified left with alternate practice selection. Rendered right replay and simulated left guide. Lint 0 errors, 6 warnings (Gradle version, backup hint, two localization, two portrait lock). Verified single existing debug signer, alignment and package.",
+  "device": "S24 Ultra user 0 v135 installed APK SHA256 matches. All 81 prior filenames retained. S24 saved 020614 right practice 31.4 trace on opponent left cheek side verified. Live human trials including real left hand pending. Guide illustrative and subject to drift correction. Fold untouched."
+}
