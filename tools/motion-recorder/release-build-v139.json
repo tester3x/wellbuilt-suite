@@ -1,0 +1,20 @@
+{
+  "dateLocal": "2026-12-22",
+  "checkout": "C:/dev/TicketTimeExpo/tmp/suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "package": "com.wellbuilt.motionrecorder",
+  "versionCode": 139,
+  "versionName": "1.5",
+  "sourceCommit": "7093cfd62b7f3552a17ae8dfb3a193d8e498a36b",
+  "reservation": "android-release-v139",
+  "reservationTagObject": "816a281f07a4de8598aadb62c888e99f8edfd8f5",
+  "reconciliation": "Installed v138 ancestor. No known store/cloud version. Fresh origin branches and tags, no remote-only recorder changes. Unpushed work unseen. Clean pushed registered source and remote annotated reservation verified. Changes limited to tools/motion-recorder.",
+  "buildMethod": "Local JDK 21 Android SDK 36 Gradle 8.14.3 wrapper --offline :app:assembleDebug :app:lintDebug",
+  "artifact": "tools/motion-recorder/test-output/motion-recorder-v139.apk",
+  "apkSha256": "152c21900216dbfa5ddd920cbc668162b883997f40058c5affd02d01730e9ac1",
+  "signingCertificateSha256": "fcbe5de33e950d8722e7ceac7955206696c22a3fbc45a1fcdcd81b093cdf3775",
+  "checks": "27 capture, 29 direction, 25 measurement, 149 numeric checks, holds, reverse gyro, rotation, disagreement, gap, replay, hand, power, 7 Python tests. Front calibration tests at 50/100/200 Hz on both sides with 0.30, 0.72 and 1.20 m synthetic draws, delayed return, short/past and vertical offsets, live trace and saved replay. First finish, baseline transfer, 10 cm short and 5 cm high carried through a longer draw and corrected comparison on both hands. Arena JavaScript syntax checked. Lint 0 errors, 8 warnings (Gradle, backup hint, two orientation, four localization). Verified single existing debug signer, alignment and package.",
+  "device": "S24 Ultra user 0 v139 installed APK SHA256 matches. All 106 prior filenames retained. Verified foreground activity and first finish instructions. Human trials pending. Inertial drift can accumulate. Fold untouched."
+}
