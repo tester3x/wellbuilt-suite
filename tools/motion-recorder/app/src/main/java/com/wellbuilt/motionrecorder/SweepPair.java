@@ -32,6 +32,7 @@ final class SweepPair {
         final boolean approximate;
         int hand;
         SwingPower.Ramp ramp;
+        FrontTarget.Result target;
         String trace;
         Stroke(double[][] path, double[] v, double peak, boolean approximate) {
             this.approximate=approximate;
@@ -211,6 +212,8 @@ final class SweepPair {
         List<double[]> linear=new ArrayList<>(), rotations=new ArrayList<>();
         String reference="",left="",right="";
         double cue, end;
+        double front,drawStart,drawEnd,motionStart;
+        boolean calibrated;
         List<double[]> gyro=new ArrayList<>(), accel=new ArrayList<>();
         double[][] frame;
         int hand;
@@ -219,6 +222,12 @@ final class SweepPair {
             List<double[]> rows=FinishFrame.reconstruct(linear,gyro,frame,yaw,cue-0.5-1e-9,end);
             Stroke stroke=measure(rows,null,cue,end,null,name);
             stroke.hand=hand;
+            if(calibrated) {
+                FrontTarget target=new FrontTarget(accel,gyro,drawStart,drawEnd);
+                stroke.target=target.returnToFront(accel,gyro,motionStart,end,hand,true);
+                stroke.trace=stroke.target.trace;
+                return stroke;
+            }
             List<double[]> points=new ArrayList<>();
             int index=0, offset=rows.size()-stroke.path.length;
             for(int i=0;i<trail.size();i++) {
@@ -247,6 +256,10 @@ final class SweepPair {
                 if (line.startsWith("# practice_right=")) data.right=line.substring("# practice_right=".length());
                 if (line.startsWith("# cue_ns=")) data.cue=Long.parseLong(line.substring("# cue_ns=".length()))/1e9;
                 if (line.equals("# finish_mode=hold")) hold=true;
+                if (line.equals("# calibration=front_v1")) data.calibrated=true;
+                if (line.startsWith("# front_ns=")) data.front=Long.parseLong(line.substring("# front_ns=".length()))/1e9;
+                if (line.startsWith("# draw_start_ns=")) data.drawStart=Long.parseLong(line.substring("# draw_start_ns=".length()))/1e9;
+                if (line.startsWith("# draw_end_ns=")) data.drawEnd=Long.parseLong(line.substring("# draw_end_ns=".length()))/1e9;
                 if (line.startsWith("# motion_start_ns=")) start=Long.parseLong(line.substring("# motion_start_ns=".length()))/1e9;
                 if (line.startsWith("# endpoint_ns=")) data.end=Long.parseLong(line.substring("# endpoint_ns=".length()))/1e9;
                 if (line.startsWith("# hold_confirmed_ns=")) confirmed=Long.parseLong(line.substring("# hold_confirmed_ns=".length()))/1e9;
@@ -271,6 +284,9 @@ final class SweepPair {
         if (hold && !legacy) {
             if (!(data.cue>0 && start>=data.cue && data.end>start && confirmed-data.end>=0.89))
                 throw new IllegalArgumentException("Missing finish hold");
+            data.motionStart=start;
+            if (data.calibrated && !(data.front>0 && data.drawStart>=data.front && data.drawEnd>data.drawStart
+                    && data.cue-data.drawEnd>=1.4)) throw new IllegalArgumentException("Missing front calibration");
             data.frame=FinishFrame.axes(data.accel,data.end,confirmed);
             data.cue=Math.max(data.cue,start-0.15);
             data.hand=HandGuide.detect(data.gyro,data.frame[2],data.cue,data.end,data.trail);

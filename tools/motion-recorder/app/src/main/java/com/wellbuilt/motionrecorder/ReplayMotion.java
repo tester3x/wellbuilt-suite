@@ -8,11 +8,15 @@ final class ReplayMotion {
 
     static String scene(SweepPair pair) {
         if (pair==null || !pair.relative || !Double.isFinite(pair.difference)
-                || !Double.isFinite(pair.finishAngle)) return "null";
+                || (pair.swing.target==null && !Double.isFinite(pair.finishAngle))) return "null";
         StringBuilder out=new StringBuilder(String.format(Locale.US,
             "{hand:%d,finish:%.4f,delta:%.4f,elevation:%.4f,path:%s,uncertain:%b,track:[",
-            pair.swing.hand,pair.finishAngle,pair.difference,pair.swing.elevation,
+            pair.swing.hand,Double.isFinite(pair.finishAngle)?pair.finishAngle:0,pair.difference,pair.swing.elevation,
             Double.isFinite(pair.pathAngle)?Double.toString(pair.pathAngle):"null",pair.uncertain()));
+        if (pair.swing.target!=null) {
+            FrontTarget.Result hit=pair.swing.target;
+            out.insert(1,String.format(Locale.US,"front:[%.5f,%.5f,%.5f],",hit.along,hit.vertical,hit.cross));
+        }
         double[][] points=pair.swing.path;
         if (points.length<2) return "null";
         double[] distance=new double[points.length];

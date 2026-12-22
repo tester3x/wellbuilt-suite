@@ -82,6 +82,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
                         p.practice.elevation, p.swing.elevation, p.separation)
                         + (p.swing.approximate || p.practice.approximate ? "\nApproximate · movement before cue" : ""));
                 }
+                if (reading.target!=null) {
+                    angles.setVisibility(View.VISIBLE);
+                    angles.setText(reading.target.summary()+(reading.pair==null?"":String.format(Locale.US,
+                        "\nPractice %+.1f°   ·   Swing %+.1f°",reading.pair.practice.elevation,reading.pair.swing.elevation)));
+                }
                 showPower(reading);
                 speed.setText(metric("Est. peak speed", reading.speed, "m/s"));
                 intensity.setText(metric("Intensity", reading.intensity, "m/s²"));
@@ -94,8 +99,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 if (paired) {
                     updateGuide();
                     switch (hold.phase) {
-                        case SETUP: display="Get set · hold still"; break;
-                        case READY: display="Sweep anytime"; break;
+                        case FRONT: display="Hold at target"; break;
+                        case DRAW: display="Draw back"; break;
+                        case SETUP: display="Hold at the back"; break;
+                        case READY: display="Return to target"; break;
                         case MOVING: display="Hold at the finish"; break;
                         case HOLDING: display="Keep still"; break;
                         case DONE: display="Saving…"; break;
@@ -205,8 +212,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
             else begin(true,true,false); });
         swing = button(body,"2   Compare swing", v -> { scroll.scrollTo(0,0); begin(true,true,true); });
         body.addView(arcs,new LinearLayout.LayoutParams(-1,(int)(240*density)));
-        text(body,"Practice shows a live guide. Each hand keeps its own reference for Compare Swing. A question mark means a tentative hand. Start with the phone in front and draw back naturally. Gold marks the simulated swing. A dashed white ring shows the path estimate when direction is uncertain. The phone cannot measure exact contact.",15);
-        text(body,"Take your time. Use any grip. Hold still for the long tone, then sweep gently whenever ready. Hold your finish until the double beep. Finish uses phone orientation. Path uses the shape of your sweep. Positive means counterclockwise from above.",15);
+        text(body,"Hold the phone at your intended finish in front of you. Short tone → draw back. Hold still for the long tone → sweep gently back to the same spot. Hold until the double beep.",15);
+        text(body,"Each attempt uses its own front mark. Short or past measures return along the draw. Off axis is sideways from that line. Estimates can drift. A question mark means the hand is tentative.",15);
         test = button(body,"Test direction", v -> { scroll.scrollTo(0,0); begin(true); });
         text(body,"For a single direction test, wait for MOVE, make one gentle sweep, then hold still. The test saves automatically.",16);
         text(body,"Keep a firm grip in clear space. Air gestures only. Speed assumes a still start and finish. Intensity is peak linear acceleration, not impact force.",15);
@@ -363,7 +370,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         paired=pair;
         practiceMode=pair && !actual;
         lastPreview=null;
-        hold=pair ? new SweepHold() : null;
+        hold=pair ? new SweepHold(true) : null;
         String ref=actual?reference:"";
         SharedPreferences prefs=getPreferences(MODE_PRIVATE);
         String hands=actual?"practice_left="+prefs.getString("practice-1","")+"\npractice_right="
@@ -400,7 +407,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                     + "\nrotation v3=quaternion_w (if supplied), v4=heading_accuracy_rad (if supplied)"
                     + "\nuncal v3/v4/v5=platform_bias_estimate_xyz; other absent components=empty"
                     + "\n" + capabilities + registration
-                    + (pair ? "mode=angle_step_v2\nfinish_mode=hold\nanalysis=relative_hand_v2\nreference="+ref+"\n"+hands : "mode=free_axis_v1\n");
+                    + (pair ? "mode=angle_step_v2\nfinish_mode=hold\nanalysis=relative_hand_v2\ncalibration=front_v1\nreference="+ref+"\n"+hands : "mode=free_axis_v1\n");
                 Writer writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(activeFile),StandardCharsets.UTF_8));
                 try { capture = new Capture(writer,startNs,metadata); }
                 catch (IOException e) { writer.close(); throw e; }
@@ -430,6 +437,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             if (capture.record(hold,NAMES[idx],event.timestamp,SystemClock.elapsedRealtimeNanos(),event.accuracy,event.values,angles)) {
                 if (paired && resumed) {
                     long t=event.timestamp-capture.startNs;
+                    if (practiceMode) hold.sample(idx,t,event.values);
                     if (idx==0) hold.guide.accel(event.values,hold.phase==SweepHold.Phase.READY);
                     if (idx==1) {
                         hold.guide.gyro(t,event.values,hold.phase);
@@ -439,6 +447,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
                         SweepHold.Phase before=hold.phase;
                         hold.linear(t,event.values);
                         hold.guide.linear(t,hold);
+                        if (before==SweepHold.Phase.FRONT && hold.phase==SweepHold.Phase.DRAW)
+                            tones.startTone(ToneGenerator.TONE_DTMF_2,180);
+                        if (practiceMode || hold.settingUp()) hold.updateFront(t);
                         if (before==SweepHold.Phase.SETUP && hold.phase==SweepHold.Phase.READY) {
                             hold.cue=SystemClock.elapsedRealtimeNanos()-capture.startNs;
                             tones.startTone(ToneGenerator.TONE_DTMF_D,500);
@@ -461,7 +472,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         } catch (IOException e) { failCapture(e); }
     }
     private void updateGuide() {
-        String preview=practiceMode ? hold.guide.preview :
+        String preview=practiceMode || hold.settingUp() ? hold.preview :
             "{hand:"+hold.guide.hint+",compare:true,points:[]}";
         if (preview!=null && !preview.equals(lastPreview)) {
             lastPreview=preview;

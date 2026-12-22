@@ -18,9 +18,10 @@ final class Direction {
         SwingPower.Ramp ramp;
         int hand;
         String trace;
+        FrontTarget.Result target;
         Result(SweepPair.Stroke p) {
             ramp=p.ramp;
-            hand=p.hand; trace=p.trace;
+            hand=p.hand; trace=p.trace; target=p.target;
             title=String.format(Locale.US,"%s%+.1f°",trace==null?"Practice ":hand==0?"Unclear ":HandGuide.name(hand)+"   ",p.elevation);
             practice=true;
             pair=null;
@@ -32,6 +33,7 @@ final class Direction {
             this.pair = pair;
             ramp=pair.swing.ramp;
             hand=pair.swing.hand;
+            target=pair.swing.target;
             double d = pair.difference;
             title = (hand==0?"":HandGuide.name(hand)+" · ")+(Math.abs(d)<0.5 ? "Same elevation" :
                 String.format(Locale.US,"%.0f° %s", Math.abs(d), d>0?"higher":"lower"));

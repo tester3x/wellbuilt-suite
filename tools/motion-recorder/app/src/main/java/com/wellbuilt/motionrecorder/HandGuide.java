@@ -67,7 +67,7 @@ final class HandGuide {
             double before=SweepPair.dot(axes[0],prev);
             FinishFrame.back(axes,prev,w,-dt);
             double d=Math.toDegrees((before+SweepPair.dot(axes[0],w))*dt*.5);
-            if (phase==SweepHold.Phase.SETUP) {
+            if (phase==SweepHold.Phase.SETUP || phase==SweepHold.Phase.DRAW) {
                 if (Math.abs(d)>dt*6) { setup+=d;setupTravel+=Math.abs(d); }
                 hint=classify(-setup,setupTravel);
             } else if (phase==SweepHold.Phase.READY || phase==SweepHold.Phase.MOVING) {
@@ -78,7 +78,7 @@ final class HandGuide {
     }
 
     void linear(long t,SweepHold hold) {
-        if (!gravity) return;
+        if (!gravity || hold.phase==SweepHold.Phase.FRONT || hold.phase==SweepHold.Phase.DRAW) return;
         if (hold.phase==SweepHold.Phase.SETUP) {
             preview="{hand:"+hint+",setup:true,points:[]}";
             return;

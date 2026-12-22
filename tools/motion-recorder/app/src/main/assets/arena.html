@@ -221,13 +221,16 @@ function mark(pos,radius,color,fill=false,dash=false){
  ctx.beginPath();ctx.arc(x,y,radius*s,0,2*PI);
  if(fill)ctx.fill();else ctx.stroke();ctx.restore()
 }
-// Practice uses a fixed guide, independent of the last comparison.
+// The held front position is the origin. Historical traces retain their old scale.
 // Coordinates are drawn on the left first. Both 3D and HUD canvases mirror
 // together for a right-handed sweep. Text stays in screen coordinates.
 function drawGuide(target){
  const [tx,ty,scale]=screen(target),side=live.hand;
  if(!side || live.points.length<2)return;
- const path=live.points.map(([yaw,rise])=>[
+ const path=live.calibrated?live.points.map(([along,height])=>[
+  clip(tx+scale*2*along,.026*canvas.width,.974*canvas.width),
+  clip(ty-scale*2*height,.106*canvas.height,.88*canvas.height)
+ ]):live.points.map(([yaw,rise])=>[
   clip(tx+scale*1.38*(side*yaw/65-1),.026*canvas.width,.974*canvas.width),
   clip(ty+scale*2.9*(.40-rise),.106*canvas.height,.88*canvas.height)
  ]);
@@ -254,8 +257,10 @@ function render(ms){
  backdrop();
  const side=data?data.hand:live?live.hand:0,mirror=side===1;
  canvas.style.transform=overlay.style.transform=mirror?'scaleX(-1)':'none';
- const show=!!data,finish=show?data.finish*(mirror?-1:1):0,delta=show?data.delta:0;
- const uncertain=show && data.uncertain;
+ const show=!!data,front=show && data.front;
+ const finish=front?2*front[0]/(.037*.9):show?data.finish*(mirror?-1:1):0;
+ const delta=front?2*front[1]/.034:show?data.delta:0;
+ const uncertain=front?abs(front[2])>.125:show && data.uncertain;
  const miss=show && (abs(finish)>22 || abs(delta)>24);
  const p=cheek(clip(finish,-22,22),clip(delta,-24,24));
  const close=show?smooth((ms-2350)/1050):1;
@@ -278,7 +283,7 @@ function render(ms){
  if(live)drawGuide(target);
  mark(target,.25,mint);mark(target,.148,mint);mark(target,.037,mint,true);
  if(show && phase>=1){
-  if(uncertain && data.path!=null){
+  if(!front && uncertain && data.path!=null){
    const b=cheek(clip(data.path*(mirror?-1:1),-22,22),clip(delta,-24,24));
    mark(b,.146,white,false,true)
   }
@@ -291,9 +296,13 @@ function render(ms){
  el('tag').textContent=side?(side>0?'Right hand':'Left hand')+(live && !live.saved?' ?':''):'Atlas  /  01';
  if(live)el('top').textContent=live.compare?'Compare  /  Swing':live.saved?'Practice  /  Trace':'Practice  /  Live';
  message.textContent=live?(live.saved?(side?'Practice saved  /  Corrected trace':'Hand unclear  /  Retry'):
-   live.compare?'Same hand as practice':live.setup?'Draw back and hold still':side?'Live guide  /  Hold at the finish':'Detecting hand'):
-   !show?'Draw back naturally  /  Either hand':
+   live.failed?'Guide unavailable  /  Retry':
+   live.front?'Hold in front until the short tone':
+   live.compare?'Return to your front mark':live.setup?'Draw back · Hold for long tone':
+   live.calibrated && !live.points.length?'Sweep back to your front mark':side?'Live guide  /  Hold at the finish':'Detecting hand'):
+   !show?'Start at your finish point  /  Either hand':
    phase<1?'Third person   /   Your swing':
+   front && uncertain?'Off axis  /  Contact uncertain':
    uncertain?(data.path==null?'Uncertain  ·  Path unavailable':'Uncertain  ·  Gold finish  /  White path'):
    miss?'Outside the cheek area':
    hypot(finish*.037*.9,delta*.034)<.25?'On target  ·  Estimated':'Off target  ·  Estimated';

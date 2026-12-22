@@ -2,10 +2,51 @@ package com.wellbuilt.motionrecorder;
 
 /** All timestamps are sensor elapsed nanoseconds since the recording started. */
 final class SweepHold {
-    enum Phase { SETUP, READY, MOVING, HOLDING, DONE }
+    enum Phase { FRONT, DRAW, SETUP, READY, MOVING, HOLDING, DONE }
     final HandGuide guide=new HandGuide();
     volatile Phase phase = Phase.SETUP;
     long cue, start, endpoint, confirmed;
+    long front,drawStart,drawEnd;
+    private long lastPaint;
+    private final java.util.List<double[]> accel=new java.util.ArrayList<>(),gyro=new java.util.ArrayList<>();
+    private FrontTarget target;
+    private boolean failed;
+    volatile String preview;
+
+    SweepHold() {}
+    SweepHold(boolean calibrate) {
+        if(calibrate) phase=Phase.FRONT;
+    }
+    boolean settingUp() {
+        return phase==Phase.FRONT || phase==Phase.DRAW || phase==Phase.SETUP;
+    }
+    void sample(int index,long time,float[] v) {
+        if(front==0 || failed || (index!=0 && index!=1)) return;
+        java.util.List<double[]> stream=index==0?accel:gyro;
+        stream.add(new double[]{time/1e9,v[0],v[1],v[2]});
+        if (drawStart==0 && stream.size()>600) stream.subList(0,200).clear();
+    }
+    void updateFront(long time) {
+        if (phase==Phase.FRONT) {
+            preview="{hand:0,front:true,points:[]}";
+        } else if (phase==Phase.DRAW || phase==Phase.SETUP) {
+            preview="{hand:"+guide.hint+",setup:true,points:[]}";
+        } else if(!failed) {
+            try {
+                if(target==null) {
+                    target=new FrontTarget(accel,gyro,drawStart/1e9,drawEnd/1e9);
+                    preview="{hand:"+guide.hint+",calibrated:true,points:[]}";
+                }
+                if (phase==Phase.MOVING && time-lastPaint>=40_000_000L) {
+                    lastPaint=time;
+                    preview=target.returnToFront(accel,gyro,start/1e9,time/1e9,guide.hint,false).trace;
+                }
+            } catch(IllegalArgumentException e) {
+                failed=true;
+                preview="{hand:0,failed:true,points:[]}";
+            }
+        }
+    }
     private long lastGyro=-1, lastLinear=-1, window=-1, quiet=-1;
     private int count;
     private double gyro2, spin, energy, x, y, z;
@@ -44,8 +85,23 @@ final class SweepHold {
         else if (quiet<0) quiet=window;
 
         switch (phase) {
+            case FRONT:
+                if(still && t-quiet>=1_200_000_000L) {
+                    front=t;
+                    phase=Phase.DRAW;
+                    quiet=-1;
+                }
+                break;
+            case DRAW:
+                if(valid && (rms>.5 || mean>.32 || spin>.45*.45)) {
+                    drawStart=window;
+                    phase=Phase.SETUP;
+                    quiet=-1;
+                }
+                break;
             case SETUP:
                 if (still && t-quiet>=1_500_000_000L) {
+                    if(front>0) drawEnd=quiet;
                     phase=Phase.READY;
                     cue=t;
                     quiet=-1;

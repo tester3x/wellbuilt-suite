@@ -38,7 +38,7 @@ final class FinishFrame {
         return Math.atan2(y,x);
     }
 
-    private static double[] rate(List<double[]> gyro,int i,double t) {
+    static double[] rate(List<double[]> gyro,int i,double t) {
         double[] a=gyro.get(i-1), b=gyro.get(i);
         double dt=b[0]-a[0];
         if (dt<=0 || dt>0.08 || t<a[0] || t>b[0]) throw new IllegalArgumentException("Gyro gap");

@@ -35,7 +35,7 @@ public final class Capture implements Closeable {
     boolean record(SweepHold hold, String name, long timestamp, long arrival, int accuracy,
                    float[] values, float[] orientation) throws IOException {
         if (timestamp<startNs) return false;
-        if (hold!=null && hold.start==0) {
+        if (hold!=null && hold.start==0 && hold.drawStart==0) {
             float[] v=values.clone(), angles=orientation==null ? null : orientation.clone();
             baseline.add(new Sample(timestamp,() -> event(name,timestamp,arrival,accuracy,v,angles)));
             while (timestamp-baseline.getFirst().timestamp>10_000_000_000L) {
@@ -91,6 +91,8 @@ public final class Capture implements Closeable {
             if (cueNs>0) out.write("# cue_ns=" + cueNs + "\n");
             if (hold!=null && hold.phase==SweepHold.Phase.DONE) {
                 out.write(hold.guide.setupSummary());
+                if(hold.front>0) out.write("# front_ns="+hold.front+"\n# draw_start_ns="+hold.drawStart
+                    +"\n# draw_end_ns="+hold.drawEnd+"\n");
                 out.write("# motion_start_ns="+hold.start+"\n# endpoint_ns="+hold.endpoint
                     +"\n# hold_confirmed_ns="+hold.confirmed+"\n");
             }
