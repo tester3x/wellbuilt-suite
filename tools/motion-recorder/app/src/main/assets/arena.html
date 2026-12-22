@@ -213,12 +213,40 @@ function mark(pos,radius,color,fill=false,dash=false){
  ctx.beginPath();ctx.arc(x,y,radius*s,0,2*PI);
  if(fill)ctx.fill();else ctx.stroke();ctx.restore()
 }
-let data=null,start=0,frame=0;
+// Practice uses a fixed guide, independent of the last comparison.
+// Coordinates are drawn on the left first. Both 3D and HUD canvases mirror
+// together for a right-handed sweep. Text stays in screen coordinates.
+function drawGuide(target){
+ const [tx,ty,scale]=screen(target),side=live.hand;
+ if(!side || live.points.length<2)return;
+ const path=live.points.map(([yaw,rise])=>[
+  clip(tx+scale*1.38*(side*yaw/65-1),.026*canvas.width,.974*canvas.width),
+  clip(ty+scale*2.9*(.40-rise),.106*canvas.height,.88*canvas.height)
+ ]);
+ const [x,y]=path[path.length-1];
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ ctx.beginPath();path.forEach(([u,v],i)=>i?ctx.lineTo(u,v):ctx.moveTo(u,v));
+ ctx.strokeStyle='#04141f';ctx.lineWidth=scale*.065;ctx.stroke();
+ ctx.strokeStyle='#ffbb47';ctx.lineWidth=scale*.034;ctx.shadowColor='#ff9137';ctx.shadowBlur=10;ctx.stroke();
+ ctx.fillStyle='#ffcb57';ctx.beginPath();ctx.arc(x,y,scale*.074,0,2*PI);ctx.fill();
+ ctx.shadowBlur=0;ctx.lineWidth=scale*.018;ctx.strokeStyle='#ffffff';ctx.stroke();ctx.restore();
+ if(!live.saved){
+  // Unproject the cursor into a plane in front of the face.
+  const depth=4.8, ratio=2*depth/(canvas.height*focal);
+  const palm=add(add(eye,mul(forward,depth)),add(mul(right,(x-canvas.width/2)*ratio),mul(up,(canvas.height/2-y)*ratio)));
+  const dir=unit(add(right,mul(up,.27))),sideAxis=cross(dir,forward);
+  hand(sub(palm,mul(dir,.19)),mul(sideAxis,.42),mul(dir,.42),mul(forward,.42));
+ }
+}
+
+let data=null,live=null,start=0,frame=0;
 function render(ms){
  const w=canvas.width,h=canvas.height;
  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  backdrop();
- const show=!!data,finish=show?data.finish:0,delta=show?data.delta:0;
+ const side=data?data.hand:live?live.hand:0,mirror=side===1;
+ canvas.style.transform=overlay.style.transform=mirror?'scaleX(-1)':'none';
+ const show=!!data,finish=show?data.finish*(mirror?-1:1):0,delta=show?data.delta:0;
  const uncertain=show && data.uncertain;
  const miss=show && (abs(finish)>22 || abs(delta)>24);
  const p=cheek(clip(finish,-22,22),clip(delta,-24,24));
@@ -226,7 +254,7 @@ function render(ms){
  const phase=clip((ms-320)/1600);
  const target=cheek(0,0);
  const center=mix([0,-1.07,3],show?[-.32,-.105,.32]:[0,-.42,0],close);
- const orbit=show?-.99:-.55;
+ const orbit=show?-.99:0;
  camera(center,(-1.35+.14*phase)*(1-close)+orbit*close,
    (15.2*(1-close)+(show?5.74:7.15)*close)*max(1,1.15/aspect),.065);
  defender();
@@ -235,10 +263,15 @@ function render(ms){
   const handPoint=miss?add(p,[-.75,0,0]):p;
   arm(handPoint,phase-.54*smooth((ms-2140)/560))
  }
+ if(!side){
+  const other=[-target[0],target[1],target[2]];
+  mark(other,.25,mint);mark(other,.148,mint);mark(other,.037,mint,true)
+ }
+ if(live)drawGuide(target);
  mark(target,.25,mint);mark(target,.148,mint);mark(target,.037,mint,true);
  if(show && phase>=1){
   if(uncertain && data.path!=null){
-   const b=cheek(clip(data.path,-22,22),clip(delta,-24,24));
+   const b=cheek(clip(data.path*(mirror?-1:1),-22,22),clip(delta,-24,24));
    mark(b,.146,white,false,true)
   }
   if(!miss){
@@ -247,8 +280,11 @@ function render(ms){
  }
  const replay=show && close<1;
  el('top').textContent=replay?'03  /  Replay':show?'04  /  Estimate':'01  /  Target';
- el('tag').textContent=replay?'Slow motion':'Atlas  /  01';
- message.textContent=!show?'Match your practice to center the target':
+ el('tag').textContent=side?(side>0?'Right hand':'Left hand')+(live && !live.saved?' ?':''):'Atlas  /  01';
+ if(live)el('top').textContent=live.compare?'Compare  /  Swing':live.saved?'Practice  /  Trace':'Practice  /  Live';
+ message.textContent=live?(live.saved?(side?'Practice saved  /  Corrected trace':'Hand unclear  /  Retry'):
+   live.compare?'Same hand as practice':live.setup?'Draw back and hold still':side?'Live guide  /  Hold at the finish':'Detecting hand'):
+   !show?'Draw back naturally  /  Either hand':
    phase<1?'Third person   /   Your swing':
    uncertain?(data.path==null?'Uncertain  ·  Path unavailable':'Uncertain  ·  Gold finish  /  White path'):
    miss?'Outside the cheek area':
@@ -265,7 +301,11 @@ function animate(now){
  render(now-start);
  if(now-start<3400)frame=requestAnimationFrame(animate)
 }
+window.guide=value=>{
+ cancelAnimationFrame(frame);data=null;live=value;render(0)
+};
 window.play=value=>{
+ live=null;
  cancelAnimationFrame(frame);data=value;
  if(data){start=performance.now();frame=requestAnimationFrame(animate)}else render(0)
 };

@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 final class ArenaView extends WebView {
     private String scene="null";
     private boolean loaded;
+    private String trace;
 
     @SuppressLint("SetJavaScriptEnabled")
     ArenaView(Context context) {
@@ -29,7 +30,7 @@ final class ArenaView extends WebView {
             }
             @Override public void onPageFinished(WebView view,String url) {
                 loaded=true;
-                replay();
+                if (trace!=null) preview(trace); else replay();
             }
         });
         try (BufferedReader reader=new BufferedReader(new InputStreamReader(
@@ -42,9 +43,14 @@ final class ArenaView extends WebView {
     }
 
     boolean show(SweepPair pair) {
+        trace=null;
         scene=ReplayMotion.scene(pair);
         replay();
         return !"null".equals(scene);
+    }
+    void preview(String value) {
+        trace=value;
+        if (loaded) evaluateJavascript("window.guide && window.guide("+value+")",null);
     }
     void replay() {
         if (loaded) evaluateJavascript("window.play && window.play("+scene+")",null);

@@ -10,8 +10,8 @@ final class ReplayMotion {
         if (pair==null || !pair.relative || !Double.isFinite(pair.difference)
                 || !Double.isFinite(pair.finishAngle)) return "null";
         StringBuilder out=new StringBuilder(String.format(Locale.US,
-            "{finish:%.4f,delta:%.4f,elevation:%.4f,path:%s,uncertain:%b,track:[",
-            pair.finishAngle,pair.difference,pair.swing.elevation,
+            "{hand:%d,finish:%.4f,delta:%.4f,elevation:%.4f,path:%s,uncertain:%b,track:[",
+            pair.swing.hand,pair.finishAngle,pair.difference,pair.swing.elevation,
             Double.isFinite(pair.pathAngle)?Double.toString(pair.pathAngle):"null",pair.uncertain()));
         double[][] points=pair.swing.path;
         if (points.length<2) return "null";

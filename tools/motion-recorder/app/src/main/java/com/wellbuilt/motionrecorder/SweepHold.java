@@ -3,6 +3,7 @@ package com.wellbuilt.motionrecorder;
 /** All timestamps are sensor elapsed nanoseconds since the recording started. */
 final class SweepHold {
     enum Phase { SETUP, READY, MOVING, HOLDING, DONE }
+    final HandGuide guide=new HandGuide();
     volatile Phase phase = Phase.SETUP;
     long cue, start, endpoint, confirmed;
     private long lastGyro=-1, lastLinear=-1, window=-1, quiet=-1;

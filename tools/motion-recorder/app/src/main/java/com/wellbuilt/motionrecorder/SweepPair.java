@@ -30,6 +30,8 @@ final class SweepPair {
         final double[] velocity;
         final double speed, intensity, elevation;
         final boolean approximate;
+        int hand;
+        String trace;
         Stroke(double[][] path, double[] v, double peak, boolean approximate) {
             this.approximate=approximate;
             this.path = path;
@@ -198,13 +200,26 @@ final class SweepPair {
 
     private static final class Samples {
         List<double[]> linear=new ArrayList<>(), rotations=new ArrayList<>();
-        String reference="";
+        String reference="",left="",right="";
         double cue, end;
         List<double[]> gyro=new ArrayList<>(), accel=new ArrayList<>();
         double[][] frame;
+        int hand;
+        List<double[]> trail=new ArrayList<>();
         Stroke relativeStroke(double yaw,String name) {
             List<double[]> rows=FinishFrame.reconstruct(linear,gyro,frame,yaw,cue-0.5-1e-9,end);
-            return measure(rows,null,cue,end,null,name);
+            Stroke stroke=measure(rows,null,cue,end,null,name);
+            stroke.hand=hand;
+            List<double[]> points=new ArrayList<>();
+            int index=0, offset=rows.size()-stroke.path.length;
+            for(int i=0;i<trail.size();i++) {
+                double[] p=trail.get(i);
+                while(index+1<stroke.path.length && rows.get(index+offset+1)[0]<=p[0]) index++;
+                if(i%Math.max(1,trail.size()/80)==0 || i==trail.size()-1)
+                    points.add(new double[]{p[1],stroke.path[index][2]});
+            }
+            stroke.trace=HandGuide.trace(hand,points,true);
+            return stroke;
         }
     }
     private static Samples load(File file, boolean legacy) throws IOException {
@@ -219,6 +234,8 @@ final class SweepPair {
                 last=line;
                 if (line.equals(legacy?"# stop_reason=angle_pair":"# stop_reason=angle_step")) finished=true;
                 if (line.startsWith("# reference=")) data.reference=line.substring("# reference=".length());
+                if (line.startsWith("# practice_left=")) data.left=line.substring("# practice_left=".length());
+                if (line.startsWith("# practice_right=")) data.right=line.substring("# practice_right=".length());
                 if (line.startsWith("# cue_ns=")) data.cue=Long.parseLong(line.substring("# cue_ns=".length()))/1e9;
                 if (line.equals("# finish_mode=hold")) hold=true;
                 if (line.startsWith("# motion_start_ns=")) start=Long.parseLong(line.substring("# motion_start_ns=".length()))/1e9;
@@ -247,6 +264,7 @@ final class SweepPair {
                 throw new IllegalArgumentException("Missing finish hold");
             data.frame=FinishFrame.axes(data.accel,data.end,confirmed);
             data.cue=Math.max(data.cue,start-0.15);
+            data.hand=HandGuide.detect(data.gyro,data.frame[2],data.cue,data.end,data.trail);
             return data;
         }
         if (!legacy && !(data.cue>=2.5 && data.cue<=30)) throw new IllegalArgumentException("No start cue");
@@ -270,6 +288,11 @@ final class SweepPair {
             Stroke p=current.frame==null ? measure(current,right,"practice") : current.relativeStroke(0,"practice");
             return new Direction.Result(p);
         }
+        if (current.frame!=null) {
+            if (current.hand==0) return new Direction.Result("Hand unclear · retry");
+            String match=current.hand>0?current.right:current.left;
+            if (!match.isEmpty()) current.reference=match;
+        }
         if (!current.reference.matches("motion-[0-9]{8}-[0-9]{6}-[a-f0-9-]{36}[.]csv"))
             throw new IllegalArgumentException("Invalid reference");
         File ref=new File(file.getParentFile(),current.reference);
@@ -279,6 +302,8 @@ final class SweepPair {
         if (current.frame!=null || base.frame!=null) {
             if (base.frame==null || current.frame==null)
                 throw new IllegalArgumentException("Record a new practice");
+            if (current.hand!=base.hand)
+                return new Direction.Result(HandGuide.name(current.hand)+" · practice first");
             double yaw=FinishFrame.yaw(base.frame,current.frame);
             boolean aligned=Double.isFinite(yaw);
             Stroke p=base.relativeStroke(0,"practice");

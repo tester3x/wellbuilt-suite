@@ -2,21 +2,27 @@
 
 Independent native Android application: `com.wellbuilt.motionrecorder`. No production-app integration, account, server, analytics, network permission or automatic upload. Minimum Android 8 / API 26. Android source is Java; the only build dependency is the Android Gradle plugin. iOS is researched, not implemented.
 
-Standalone test version **1.0 / code 134**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
+Standalone test version **1.1 / code 135**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
 
 ## Cheek target and third-person replay
 
-The S24 display stays in portrait. The phone can move freely. The local WebGL scene uses original 3D models, requires WebGL in Android System WebView and makes no network requests. A successful practice defines the center of the mint target. **Compare swing** plays a third-person reconstruction, then holds a close-up. Tap **Replay swing** to repeat. **Check saved motion** also supports previous hold-mode comparisons.
+The S24 display stays in portrait. The phone can move freely. The local WebGL scene uses original 3D models, requires WebGL in Android System WebView and makes no network requests. For comparisons the last valid practice for the detected hand defines the center of the mint target. **Compare swing** plays a third-person reconstruction, then holds a close-up. Tap **Replay swing** to repeat. **Check saved motion** also supports previous hold-mode comparisons.
 
-The gold marker represents a simulated contact based on finish-relative heading and elevation differences from practice. Each degree moves the marker 0.037 radians around the face or 0.034 model units vertically. The target radius is 0.25 units. Beyond 22° sideways or 24° vertically the marker indicates the edge and the result is outside. A dashed white ring shows the second estimate when available and flagged uncertain. These are gameplay settings without physical calibration. The replay uses normalized recorded progress and curvature with a fixed virtual arm, side and playback time. It cannot identify the actual hand used, measure physical contact or track a body in space.
+The gold marker represents a simulated contact based on finish-relative heading and elevation differences from practice. Each degree moves the marker 0.037 radians around the face or 0.034 model units vertically. The target radius is 0.25 units. Beyond 22° sideways or 24° vertically the marker indicates the edge and the result is outside. A dashed white ring shows the second estimate when available and flagged uncertain. These are gameplay settings without physical calibration. The replay uses normalized recorded progress and curvature with a mirrored arm and constant playback time. The device infers the hand from the sweep. It cannot verify anatomy, measure physical contact or track a body in space.
+
+## Live practice guide and automatic hand detection
+
+Start in front and move into your usual starting position. The dot and gold line show a provisional estimate during practice. The fixed guide maps 65° of rotation around gravity and 0.40 m of estimated rise to center. These are illustrative scales. At the hold, the app redraws with drift correction and saves the reference for this hand. Compare Swing still measures differences from that reference. The practice guide is not a contact score.
+
+A question mark indicates a tentative estimate based on the draw-back or movement so far. A positive swing around gravity indicates a conventional right-handed sweep, mirrored for left. A confirmed arc needs at least 18° and at least 52% net rotation relative to angular travel. A weak or reversing signal can trigger a retry. A backhand or deliberate wrist turn may mislead the detector. Both practice file names are stored on comparison so saved replay can select the matching one independently of subsequent practice. Setup yaw and tentative hand are stored in completed hold files.
 
 ## Practice and swing at your own pace
 
 Use media sound, a secure grip and clear space. Make controlled air gestures without contact or abrupt stops.
 
 1. Tap **Practice** and get set in any grip. Hold still for about 1.5 seconds to hear the long tone. Sweep whenever ready. Hold your finish for about one second until the double beep confirms a valid result.
-2. Tap **Compare swing** and repeat. You can turn between attempts. Only a successful practice replaces the saved reference. Cancel an attempt or retry either step at any time.
-3. Neither step has a deadline. A two-second rolling buffer keeps the baseline while you wait. After motion begins, any renewed movement resets the finish hold. In hold-mode CSVs, motion_start_ns, endpoint_ns and hold_confirmed_ns are relative to capture start. The endpoint marks the beginning of the confirmed hold.
+2. Tap **Compare swing** and repeat. You can turn between attempts. A successful practice replaces the reference for that hand only. Cancel an attempt or retry either step at any time.
+3. Neither step has a deadline. A ten-second rolling buffer keeps the baseline while you wait. After motion begins, any renewed movement resets the finish hold. In hold-mode CSVs, motion_start_ns, endpoint_ns and hold_confirmed_ns are relative to capture start. The endpoint marks the beginning of the confirmed hold.
 4. The headline compares elevation. Positive angles rise from horizontal. Horizontal differences are positive counterclockwise as seen from above. Finish compares peak directions after aligning the held phones. Path compares the angle between peak velocity and net displacement in each trial. The app flags missing estimates or disagreement over 10° as uncertain. This is an experimental threshold. Speed and intensity refer to the most recent step. Drag the path view to rotate or tap to reset. **Check saved motion** can reopen a comparison. A swing references its own original practice file by name. Preserve both CSVs.
 5. v128 single-file comparisons still replay with their original fixed cue times. When setup was moving, a distinct later burst (peak at least four times the pre-cue RMS) can yield an approximate result excluding pre-cue integration.
 

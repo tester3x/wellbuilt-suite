@@ -15,8 +15,11 @@ final class Direction {
         final double speed, intensity;
         final SweepPair pair;
         final boolean practice;
+        int hand;
+        String trace;
         Result(SweepPair.Stroke p) {
-            title=String.format(Locale.US,"Practice %+.1f°",p.elevation);
+            hand=p.hand; trace=p.trace;
+            title=String.format(Locale.US,"%s%+.1f°",trace==null?"Practice ":hand==0?"Unclear ":HandGuide.name(hand)+"   ",p.elevation);
             practice=true;
             pair=null;
             speed=p.speed;
@@ -25,9 +28,10 @@ final class Direction {
         Result(SweepPair pair) {
             practice=false;
             this.pair = pair;
+            hand=pair.swing.hand;
             double d = pair.difference;
-            title = Math.abs(d)<0.5 ? "Same elevation" :
-                String.format(Locale.US,"%.0f° %s", Math.abs(d), d>0?"higher":"lower");
+            title = (hand==0?"":HandGuide.name(hand)+" · ")+(Math.abs(d)<0.5 ? "Same elevation" :
+                String.format(Locale.US,"%.0f° %s", Math.abs(d), d>0?"higher":"lower"));
             speed = pair.swing.speed;
             intensity = pair.swing.intensity;
         }

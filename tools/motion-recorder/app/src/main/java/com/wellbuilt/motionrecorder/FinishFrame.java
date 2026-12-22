@@ -48,7 +48,7 @@ final class FinishFrame {
 
     // Integrate backwards. Each matrix row rotates by the positive body-rate
     // increment because the matrix multiplies the inverse increment on its right.
-    private static void back(double[][] frame,double[] w,double[] next,double dt) {
+    static void back(double[][] frame,double[] w,double[] next,double dt) {
         double[] d=new double[3];
         for (int i=0;i<3;i++) d[i]=0.5*dt*(w[i]+next[i]);
         double angle=norm(d);
