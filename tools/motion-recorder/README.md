@@ -2,19 +2,19 @@
 
 Independent native Android application: `com.wellbuilt.motionrecorder`. No production-app integration, account, server, analytics, network permission or automatic upload. Minimum Android 8 / API 26. Android source is Java; the only build dependency is the Android Gradle plugin. iOS is researched, not implemented.
 
-Standalone test version **0.7 / code 131**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
+Standalone test version **0.8 / code 132**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
 
 ## Practice and swing at your own pace
 
 Use media sound, a secure grip and clear space. Make controlled air gestures without contact or abrupt stops.
 
-1. Tap **Practice**. Use any comfortable grip. Hold still until the long tone, then make one practice sweep and hold still until the completion sound. Review your estimated angle. Repeat as often as desired. A successful practice replaces the reference for future swings.
-2. Take as much time as you like. Tap **Compare swing** when ready. Keep or adjust your grip and settle into the starting position. The app waits at least five seconds for setup, then checks for 0.6 seconds of low motion. Wait for the long tone. Repeat your sweep, then hold still until the completion sound.
-3. Once armed, each step has a 30-second setup timeout and up to 20 seconds after the tone to begin moving. Motion detection starts the final 3.7 seconds of recording. There is no timer between steps. Retrying a swing keeps the last successful practice, including after restarting. Keep facing the same direction.
+1. Tap **Practice** and get set in any grip. Hold still for about 1.5 seconds to hear the long tone. Sweep whenever ready. Hold your finish for about one second until the double beep confirms a valid result.
+2. Tap **Compare swing** and repeat. Keep facing the same direction. Only a successful practice replaces the saved reference. Cancel an attempt or retry either step at any time.
+3. Neither step has a deadline. A two-second rolling buffer keeps the baseline while you wait. After motion begins, any renewed movement resets the finish hold. In hold-mode CSVs, motion_start_ns, endpoint_ns and hold_confirmed_ns are relative to capture start. The endpoint marks the beginning of the confirmed hold.
 4. The headline compares elevation. Positive angles rise from horizontal. The 3D difference also includes changes of heading, with 0° indicating aligned directions and 180° opposite. Speed and intensity refer to the most recent step. Drag the path view to rotate or tap to reset. **Check saved motion** can reopen a comparison. A swing references its own original practice file by name. Preserve both CSVs.
 5. v128 single-file comparisons still replay with their original fixed cue times. When setup was moving, a distinct later burst (peak at least four times the pre-cue RMS) can yield an approximate result excluding pre-cue integration.
 
-This measures the direction of estimated peak 3D phone velocity, not a palm angle or physical contact point. Analysis spans 0.5 seconds before to 3.5 seconds after the motion anchor, set to half a second before detection but no earlier than the cue. Linear acceleration samples are rotated into Android's east/north/up frame with time-aligned, normalized quaternion interpolation. Velocity is integrated separately with a zero-velocity assumption at each endpoint. Paths are integrated estimates from a shared origin on the same scale, with view heading based on the practice screen normal (phone edge for a flat screen). Changes in grip outside the windows are excluded. Tilt estimation errors, magnetic interference, wrist rotation about a pivot, motion at the boundaries or several strokes can distort results. No camera or external service is used.
+This measures the direction of estimated peak 3D phone velocity, not a palm angle or physical contact point. Hold-mode analysis ends at the marked finish and includes a half-second baseline before the motion anchor. Older steps retain their 3.5-second analysis window. Linear acceleration samples are rotated into Android's east/north/up frame with time-aligned, normalized quaternion interpolation. Velocity is integrated separately with a zero-velocity assumption at each endpoint. Paths are integrated estimates from a shared origin on the same scale, with view heading based on the practice screen normal (phone edge for a flat screen). Changes in grip outside the windows are excluded. Tilt estimation errors, magnetic interference, wrist rotation about a pivot, motion at the boundaries or several strokes can distort results. No camera or external service is used.
 
 ## Test a direction
 

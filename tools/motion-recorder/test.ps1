@@ -4,7 +4,7 @@ $javaBin = Join-Path $env:JAVA_HOME 'bin'
 $out = Join-Path $project 'test-output'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $src = Join-Path $project 'app/src/main/java/com/wellbuilt/motionrecorder'
-& "$javaBin/javac.exe" -encoding UTF-8 -d $out "$src/Capture.java" "$src/Direction.java" "$src/SweepPair.java" "$project/tests/CaptureTest.java" "$project/tests/DirectionTest.java" "$project/tests/SweepPairTest.java"
+& "$javaBin/javac.exe" -encoding UTF-8 -d $out "$src/Capture.java" "$src/SweepHold.java" "$project/tests/SweepHoldTest.java" "$src/Direction.java" "$src/SweepPair.java" "$project/tests/CaptureTest.java" "$project/tests/DirectionTest.java" "$project/tests/SweepPairTest.java"
 if ($LASTEXITCODE -ne 0) { throw 'Capture test compilation failed' }
 & "$javaBin/java.exe" -cp $out com.wellbuilt.motionrecorder.CaptureTest
 if ($LASTEXITCODE -ne 0) { throw 'Capture tests failed' }
@@ -12,6 +12,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Capture tests failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Direction tests failed' }
 & "$javaBin/java.exe" -cp $out com.wellbuilt.motionrecorder.SweepPairTest
 if ($LASTEXITCODE -ne 0) { throw 'Angle comparison tests failed' }
+& "$javaBin/java.exe" -cp $out com.wellbuilt.motionrecorder.SweepHoldTest
+if ($LASTEXITCODE -ne 0) { throw 'Hold tests failed' }
 $androidJar = Join-Path $env:ANDROID_HOME 'platforms/android-36/android.jar'
 if (!(Test-Path -LiteralPath $androidJar)) { throw "Android API 36 jar missing: $androidJar" }
 $sources = Get-ChildItem -LiteralPath $src -Filter '*.java' | ForEach-Object FullName

@@ -23,21 +23,6 @@ final class SweepPair {
             return moved;
         }
     }
-    static final class Ready {
-        private double since=-1, last=-1, energy;
-        private int count;
-        boolean add(double t, float[] v) {
-            if (t<2.5) return false;
-            if (since<0 || t-last>0.08 || t<=last) { since=t; count=0; energy=0; }
-            last=t;
-            count++;
-            energy+=v[0]*v[0]+v[1]*v[1]+v[2]*v[2];
-            if (t-since<0.6) return false;
-            if (energy/count<0.45*0.45) return true;
-            since=-1;
-            return false;
-        }
-    }
     static final int PRACTICE = 4, CHANGE = 8, SWING = 14, END = 18;
 
     static final class Stroke {
@@ -119,7 +104,11 @@ final class SweepPair {
     }
 
     // Each stroke starts and finishes at rest. Never integrate through a grip change.
-    static Stroke measure(List<double[]> linear, List<double[]> rotation, double cue,
+    private static Stroke measure(Samples data, double[] right, String name) {
+        return measure(data.linear,data.rotations,data.cue,data.end,right,name);
+    }
+
+    static Stroke measure(List<double[]> linear, List<double[]> rotation, double cue, double end,
                           double[] right, String name) {
         List<double[]> velocities = new ArrayList<>();
         List<Double> times = new ArrayList<>();
@@ -128,7 +117,7 @@ final class SweepPair {
         int r=0, still=0;
         for (double[] row:linear) {
             double t=row[0];
-            if (t<cue-0.5 || t>cue+3.5) continue;
+            if (t<cue-0.5 || t>end) continue;
             while (r+1<rotation.size() && rotation.get(r+1)[0]<t) r++;
             if (r+1>=rotation.size()) throw new IllegalArgumentException("Missing orientation");
             double[] a=rotation.get(r), b=rotation.get(r+1);
@@ -149,7 +138,7 @@ final class SweepPair {
             velocities.add(v); times.add(t);
             previous=acc; last=t;
         }
-        if (still<3 || times.get(0)>cue-0.4 || last<cue+3.4)
+        if (still<3 || times.get(0)>cue-0.4 || last<end-0.1)
             throw new IllegalArgumentException(name+" incomplete");
         double rms=Math.sqrt(noise/still);
         boolean approximate=rms>0.65;
@@ -185,12 +174,13 @@ final class SweepPair {
     private static final class Samples {
         List<double[]> linear=new ArrayList<>(), rotations=new ArrayList<>();
         String reference="";
-        double cue;
+        double cue, end;
     }
     private static Samples load(File file, boolean legacy) throws IOException {
         Samples data=new Samples();
         String last="";
-        boolean finished=false;
+        boolean finished=false, hold=false;
+        double start=0,confirmed=0;
         try (BufferedReader in=new BufferedReader(new InputStreamReader(
                 new FileInputStream(file),StandardCharsets.UTF_8))) {
             String line;
@@ -199,6 +189,10 @@ final class SweepPair {
                 if (line.equals(legacy?"# stop_reason=angle_pair":"# stop_reason=angle_step")) finished=true;
                 if (line.startsWith("# reference=")) data.reference=line.substring("# reference=".length());
                 if (line.startsWith("# cue_ns=")) data.cue=Long.parseLong(line.substring("# cue_ns=".length()))/1e9;
+                if (line.equals("# finish_mode=hold")) hold=true;
+                if (line.startsWith("# motion_start_ns=")) start=Long.parseLong(line.substring("# motion_start_ns=".length()))/1e9;
+                if (line.startsWith("# endpoint_ns=")) data.end=Long.parseLong(line.substring("# endpoint_ns=".length()))/1e9;
+                if (line.startsWith("# hold_confirmed_ns=")) confirmed=Long.parseLong(line.substring("# hold_confirmed_ns=".length()))/1e9;
                 boolean rot=line.startsWith("rotation,");
                 if (!rot && !line.startsWith("linear,")) continue;
                 String[] f=line.split(",",-1);
@@ -214,12 +208,19 @@ final class SweepPair {
         } catch (NumberFormatException e) { throw new IllegalArgumentException("Missing sensor data"); }
         if (!finished || !last.equals("# complete=true"))
             throw new IllegalArgumentException(legacy?"Pair interrupted":"Step interrupted");
+        if (hold && !legacy) {
+            if (!(data.cue>0 && start>=data.cue && data.end>start && confirmed-data.end>=0.89))
+                throw new IllegalArgumentException("Missing finish hold");
+            data.cue=Math.max(data.cue,start-0.15);
+            return data;
+        }
         if (!legacy && !(data.cue>=2.5 && data.cue<=30)) throw new IllegalArgumentException("No start cue");
         if (!legacy) {
             Onset detector=new Onset();
             for (double[] row:data.linear) {
                 if (row[0]>=data.cue && detector.add(row[0],row[1],row[2],row[3])) {
                     data.cue=Math.max(data.cue,row[0]-0.5);
+                    data.end=data.cue+3.5;
                     return data;
                 }
             }
@@ -231,7 +232,7 @@ final class SweepPair {
         Samples current=load(file,false);
         double[] right=new double[3];
         if (current.reference.isEmpty()) {
-            Stroke p=measure(current.linear,current.rotations,current.cue,right,"practice");
+            Stroke p=measure(current,right,"practice");
             return new Direction.Result(p);
         }
         if (!current.reference.matches("motion-[0-9]{8}-[0-9]{6}-[a-f0-9-]{36}[.]csv"))
@@ -240,15 +241,15 @@ final class SweepPair {
         if (!ref.isFile()) throw new IllegalArgumentException("Practice missing");
         Samples base=load(ref,false);
         if (!base.reference.isEmpty()) throw new IllegalArgumentException("Invalid practice");
-        Stroke p=measure(base.linear,base.rotations,base.cue,right,"practice");
-        Stroke s=measure(current.linear,current.rotations,current.cue,null,"swing");
+        Stroke p=measure(base,right,"practice");
+        Stroke s=measure(current,null,"swing");
         return new Direction.Result(new SweepPair(p,s,right));
     }
     static SweepPair read(File file) throws IOException {
         Samples data=load(file,true);
         double[] right=new double[3];
-        Stroke p=measure(data.linear,data.rotations,PRACTICE,right,"practice");
-        Stroke s=measure(data.linear,data.rotations,SWING,null,"swing");
+        Stroke p=measure(data.linear,data.rotations,PRACTICE,PRACTICE+3.5,right,"practice");
+        Stroke s=measure(data.linear,data.rotations,SWING,SWING+3.5,null,"swing");
         return new SweepPair(p,s,right);
     }
 }

@@ -20,6 +20,37 @@ public final class Capture implements Closeable {
         out.flush();
     }
 
+    // Keep a short baseline while waiting indefinitely. Android reuses sensor arrays.
+    private final Deque<Sample> baseline = new ArrayDeque<>();
+    private interface RunnableEvent { void write() throws IOException; }
+    private static final class Sample {
+        final long timestamp;
+        final RunnableEvent event;
+        Sample(long timestamp, RunnableEvent event) {
+            this.timestamp=timestamp;
+            this.event=event;
+        }
+    }
+
+    boolean record(SweepHold hold, String name, long timestamp, long arrival, int accuracy,
+                   float[] values, float[] orientation) throws IOException {
+        if (timestamp<startNs) return false;
+        if (hold!=null && hold.start==0) {
+            float[] v=values.clone(), angles=orientation==null ? null : orientation.clone();
+            baseline.add(new Sample(timestamp,() -> event(name,timestamp,arrival,accuracy,v,angles)));
+            while (timestamp-baseline.getFirst().timestamp>2_000_000_000L) {
+                baseline.removeFirst();
+            }
+            return true;
+        }
+        flushBaseline();
+        return event(name,timestamp,arrival,accuracy,values,orientation);
+    }
+
+    private void flushBaseline() throws IOException {
+        while (!baseline.isEmpty()) baseline.removeFirst().event.write();
+    }
+
     public synchronized boolean event(String name, long timestamp, long arrival, int accuracy,
                                       float[] values, float[] orientation) throws IOException {
         if (closed) throw new IOException("Capture is closed");
@@ -51,9 +82,17 @@ public final class Capture implements Closeable {
         finish(reason,0);
     }
     public synchronized void finish(String reason, long cueNs) throws IOException {
+        finish(reason,cueNs,null);
+    }
+    public synchronized void finish(String reason, long cueNs, SweepHold hold) throws IOException {
         if (closed) return;
         try {
+            flushBaseline();
             if (cueNs>0) out.write("# cue_ns=" + cueNs + "\n");
+            if (hold!=null && hold.phase==SweepHold.Phase.DONE) {
+                out.write("# motion_start_ns="+hold.start+"\n# endpoint_ns="+hold.endpoint
+                    +"\n# hold_confirmed_ns="+hold.confirmed+"\n");
+            }
             out.write("# stop_reason=" + reason.replace('\n', ' ').replace('\r', ' ') + "\n");
             for (String line : summary().split("\n")) out.write("# " + line + "\n");
             out.write("# complete=true\n");
