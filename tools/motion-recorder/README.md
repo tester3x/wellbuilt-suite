@@ -2,13 +2,24 @@
 
 Independent native Android application: `com.wellbuilt.motionrecorder`. No production-app integration, account, server, analytics, network permission or automatic upload. Minimum Android 8 / API 26. Android source is Java; the only build dependency is the Android Gradle plugin. iOS is researched, not implemented.
 
-Standalone test version **0.3 / code 127**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
+Standalone test version **0.4 / code 128**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
+
+## Compare practice + swing
+
+Use media sound and a secure grip in clear space. Start with the screen facing you in portrait. Use two small, controlled air sweeps. Do not make contact or stop abruptly.
+
+1. Tap **Compare practice + swing**. Hold still. After two short ticks, practice once on the longer high tone at 4 seconds. Hold still after the sweep.
+2. A longer low tone at 8 seconds opens the grip-change interval. Change grip, get into the starting position and settle before the next two short ticks at 12 and 13 seconds.
+3. Repeat the sweep on the longer high tone at 14 seconds. Hold still until the recording saves at 18 seconds. You can rotate the device in the paired test. Leaving the activity interrupts the pair.
+4. The headline compares elevation. Positive angles rise from horizontal. The 3D difference also includes changes of heading, with 0° indicating aligned directions and 180° opposite. Speed and intensity refer to the second sweep. Drag the path view to rotate or tap to reset. **Check saved motion** can reopen a pair.
+
+This measures the direction of estimated peak 3D phone velocity, not a palm angle or physical contact point. Both windows run from 0.5 seconds before their cue through 3.5 seconds after. Linear acceleration samples are rotated into Android's east/north/up frame with time-aligned, normalized quaternion interpolation. Velocity is integrated separately with a zero-velocity assumption at each endpoint. Paths are integrated estimates from a shared origin on the same scale, with horizontal axes relative to the practice phone's right edge. Changes in grip outside the windows are excluded. Tilt estimation errors, magnetic interference, wrist rotation about a pivot, motion at the boundaries or several strokes can distort results. No camera or external service is used.
 
 ## Test a direction
 
 Hold the S24 upright in portrait with the screen facing you. Tap **Test direction**, stay still for four seconds, then make one gentle air sweep when **MOVE** appears. Hold still at the end. After nine seconds the recording saves automatically and the top panel shows the estimated direction. No contact, force or distance target is needed.
 
-**Check saved direction** analyzes a local recording without modifying it. Manual recording also shows a result after saving. Use the same four-second still start for both. A short recording, missing data or no clear sweep can yield no direction. The estimator assumes one cardinal sweep and can mistake handling for motion. It does not recognize grip slips. See [replay notes](GESTURE-REPLAY.md) for test limits.
+**Check saved motion** analyzes a local recording without modifying it. Manual recording also shows a result after saving. Use the same four-second still start for both. A short recording, missing data or no clear sweep can yield no direction. The estimator assumes one cardinal sweep and can mistake handling for motion. It does not recognize grip slips. See [replay notes](GESTURE-REPLAY.md) for test limits.
 
 ## Speed and intensity
 

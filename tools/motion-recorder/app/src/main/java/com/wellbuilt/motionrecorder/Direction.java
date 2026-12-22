@@ -13,9 +13,19 @@ final class Direction {
     static final class Result {
         final String title;
         final double speed, intensity;
+        final SweepPair pair;
+        Result(SweepPair pair) {
+            this.pair = pair;
+            double d = pair.difference;
+            title = Math.abs(d)<0.5 ? "Same elevation" :
+                String.format(Locale.US,"%.0f° %s", Math.abs(d), d>0?"higher":"lower");
+            speed = pair.swing.speed;
+            intensity = pair.swing.intensity;
+        }
         Result(String title) { this(title, Double.NaN, Double.NaN); }
         Result(String title, double speed, double intensity) {
             this.title = title;
+            this.pair = null;
             this.speed = speed;
             this.intensity = intensity;
         }
@@ -30,6 +40,10 @@ final class Direction {
             String line;
             while ((line = reader.readLine()) != null) {
                 last = line;
+                if (line.equals(SweepPair.MARK)) {
+                    try { return new Result(SweepPair.read(file)); }
+                    catch (IllegalArgumentException e) { return new Result(e.getMessage()); }
+                }
                 if (line.startsWith("# requested_interval_us=") && !line.endsWith("display_rotation=0"))
                     return new Result("Use upright portrait");
                 if (!line.startsWith("linear,")) continue;

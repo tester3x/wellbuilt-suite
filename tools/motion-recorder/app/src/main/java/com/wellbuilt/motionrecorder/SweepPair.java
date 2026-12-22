@@ -1,0 +1,147 @@
+package com.wellbuilt.motionrecorder;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+/** Compare the direction of peak velocity in a common gravity-aligned frame. */
+final class SweepPair {
+    static final String MARK = "# mode=angle_pair_v1";
+    static final int PRACTICE = 4, CHANGE = 8, SWING = 14, END = 18;
+
+    static final class Stroke {
+        final double[][] path;
+        final double[] velocity;
+        final double speed, intensity, elevation;
+        Stroke(double[][] path, double[] v, double peak) {
+            this.path = path;
+            velocity = v;
+            speed = norm(v);
+            intensity = peak;
+            elevation = Math.toDegrees(Math.atan2(v[2], Math.hypot(v[0],v[1])));
+        }
+    }
+    final Stroke practice, swing;
+    final double difference, separation;
+    final double[] right;
+    SweepPair(Stroke p, Stroke s, double[] right) {
+        practice = p;
+        swing = s;
+        this.right = right;
+        difference = s.elevation-p.elevation;
+        double cosine = dot(p.velocity,s.velocity)/(p.speed*s.speed);
+        separation = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, cosine))));
+    }
+
+    static double dot(double[] a, double[] b) {
+        return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    }
+    static double norm(double[] v) { return Math.sqrt(dot(v,v)); }
+
+    // Android rotation vector XYZ and scalar W. Interpolate the short arc at each
+    // linear sample, including across a quaternion sign flip.
+    static double[] rotate(double[] a, double[] b, double t, double x, double y, double z) {
+        double u = (t-a[0])/(b[0]-a[0]);
+        double sign = a[1]*b[1]+a[2]*b[2]+a[3]*b[3]+a[4]*b[4] < 0 ? -1 : 1;
+        double[] q = new double[4];
+        double sum = 0;
+        for (int k=0;k<4;k++) {
+            q[k]=(1-u)*a[k+1]+sign*u*b[k+1];
+            sum+=q[k]*q[k];
+        }
+        if (!(sum>0.5 && sum<1.5)) throw new IllegalArgumentException("Invalid rotation");
+        for (int k=0;k<4;k++) q[k]/=Math.sqrt(sum);
+        double i=q[0], j=q[1], k=q[2], w=q[3];
+        double tx=2*(j*z-k*y), ty=2*(k*x-i*z), tz=2*(i*y-j*x);
+        return new double[]{x+w*tx+j*tz-k*ty, y+w*ty+k*tx-i*tz, z+w*tz+i*ty-j*tx};
+    }
+
+    // Each stroke starts and finishes at rest. Never integrate through a grip change.
+    static Stroke measure(List<double[]> linear, List<double[]> rotation, double cue,
+                          double[] right, String name) {
+        List<double[]> velocities = new ArrayList<>();
+        List<Double> times = new ArrayList<>();
+        double[] previous = null;
+        double last=0, peak=0, noise=0;
+        int r=0, still=0;
+        for (double[] row:linear) {
+            double t=row[0];
+            if (t<cue-0.5 || t>cue+3.5) continue;
+            while (r+1<rotation.size() && rotation.get(r+1)[0]<t) r++;
+            if (r+1>=rotation.size()) throw new IllegalArgumentException("Missing orientation");
+            double[] a=rotation.get(r), b=rotation.get(r+1);
+            if (a[0]>t || b[0]-a[0]>0.08 || b[0]<=a[0] ||
+                (previous!=null && (t<=last || t-last>0.08)))
+                throw new IllegalArgumentException("Sensor gap");
+            double[] acc=rotate(a,b,t,row[1],row[2],row[3]);
+            if (previous==null && right!=null) {
+                double[] up=rotate(a,b,t,0,1,0);
+                if (up[2]<0.60) throw new IllegalArgumentException("Practice upright");
+                double[] x=rotate(a,b,t,1,0,0);
+                double h=Math.hypot(x[0],x[1]);
+                right[0]=x[0]/h; right[1]=x[1]/h;
+            }
+            if (t<cue) { noise+=dot(acc,acc); still++; }
+            else peak=Math.max(peak,norm(acc));
+            double[] v=new double[3];
+            if (previous!=null) {
+                double[] old=velocities.get(velocities.size()-1);
+                for (int k=0;k<3;k++) v[k]=old[k]+(acc[k]+previous[k])*0.5*(t-last);
+            }
+            velocities.add(v); times.add(t);
+            previous=acc; last=t;
+        }
+        if (still<3 || times.get(0)>cue-0.4 || last<cue+3.4)
+            throw new IllegalArgumentException(name+" incomplete");
+        double rms=Math.sqrt(noise/still);
+        if (rms>0.65) throw new IllegalArgumentException("Settle before "+name);
+        int n=times.size();
+        double[][] path=new double[n][3];
+        double[] residual=velocities.get(n-1).clone();
+        double[] best=new double[3];
+        double t0=times.get(0);
+        for (int j=1;j<n;j++) {
+            double[] v=velocities.get(j), before=velocities.get(j-1);
+            double t=times.get(j);
+            for (int k=0;k<3;k++) {
+                v[k]-=residual[k]*(t-t0)/(last-t0);
+                path[j][k]=path[j-1][k]+0.5*(v[k]+before[k])*(t-times.get(j-1));
+            }
+            if (t>=cue && norm(v)>norm(best)) best=v;
+        }
+        if (norm(best)<Math.max(0.045,0.28*rms) || peak<0.15)
+            throw new IllegalArgumentException("No clear "+name);
+        return new Stroke(path,best,peak);
+    }
+
+    static SweepPair read(File file) throws IOException {
+        List<double[]> linear=new ArrayList<>(), rotations=new ArrayList<>();
+        String last="";
+        boolean finished=false;
+        try (BufferedReader in=new BufferedReader(new InputStreamReader(
+                new FileInputStream(file),StandardCharsets.UTF_8))) {
+            String line;
+            while ((line=in.readLine())!=null) {
+                last=line;
+                if (line.equals("# stop_reason=angle_pair")) finished=true;
+                boolean rot=line.startsWith("rotation,");
+                if (!rot && !line.startsWith("linear,")) continue;
+                String[] f=line.split(",",-1);
+                if (f.length!=14) throw new IllegalArgumentException("Invalid sample");
+                double[] row=new double[rot?5:4];
+                row[0]=Long.parseLong(f[2])/1e9;
+                for (int i=1;i<row.length;i++) {
+                    row[i]=Double.parseDouble(f[4+i]);
+                    if (!Double.isFinite(row[i])) throw new IllegalArgumentException("Invalid sample");
+                }
+                (rot?rotations:linear).add(row);
+            }
+        } catch (NumberFormatException e) { throw new IllegalArgumentException("Missing sensor data"); }
+        if (!finished || !last.equals("# complete=true"))
+            throw new IllegalArgumentException("Pair interrupted");
+        double[] right=new double[3];
+        Stroke p=measure(linear,rotations,PRACTICE,right,"practice");
+        Stroke s=measure(linear,rotations,SWING,null,"swing");
+        return new SweepPair(p,s,right);
+    }
+}
