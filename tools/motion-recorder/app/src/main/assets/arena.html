@@ -295,12 +295,12 @@ function render(ms){
  el('top').textContent=replay?'03  /  Replay':show?'04  /  Estimate':'01  /  Target';
  el('tag').textContent=side?(side>0?'Right hand':'Left hand')+(live && !live.saved?' ?':''):'Atlas  /  01';
  if(live)el('top').textContent=live.compare?'Compare  /  Swing':live.saved?'Practice  /  Trace':'Practice  /  Live';
- message.textContent=live?(live.saved?(side?'Practice saved  /  Corrected trace':'Hand unclear  /  Retry'):
+ message.textContent=live?(live.saved?(side?(live.first?'Target set  /  First finish':'Practice saved  /  Corrected trace'):'Hand unclear  /  Retry'):
    live.failed?'Guide unavailable  /  Retry':
    live.front?'Hold in front until the short tone':
-   live.compare?'Return to your front mark':live.setup?'Draw back · Hold for long tone':
-   live.calibrated && !live.points.length?'Sweep back to your front mark':side?'Live guide  /  Hold at the finish':'Detecting hand'):
-   !show?'Start at your finish point  /  Either hand':
+   live.compare?'Swing to the first finish':live.setup?'Draw back · Hold for long tone':
+   live.calibrated && !live.points.length?'Swing to the first finish':side?'Live guide  /  Hold at the finish':'Detecting hand'):
+   !show?'Draw back and hold  /  Either hand':
    phase<1?'Third person   /   Your swing':
    front && uncertain?'Off axis  /  Contact uncertain':
    uncertain?(data.path==null?'Uncertain  ·  Path unavailable':'Uncertain  ·  Gold finish  /  White path'):

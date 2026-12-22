@@ -13,17 +13,27 @@ public final class FrontTargetTest {
     }
     static Direction.Result trial(int hz,double distance,double miss,double rise,double delay,
                                   File f,String ref) throws Exception {
+        return trial(hz,distance,miss,rise,delay,f,ref,false,null);
+    }
+    static Direction.Result trial(int hz,double distance,double miss,double rise,double delay,
+                              File f,String ref,boolean first,double[] offset) throws Exception {
         int side=distance<0?-1:1;
         distance=Math.abs(distance);
-        SweepHold h=new SweepHold(true);
+        SweepHold h=first?new SweepHold():offset==null?new SweepHold(true):new SweepHold(offset);
+        String mode=first?"first_finish":"front_v1";
+        if(offset!=null) {
+            mode+="\nresidual_device_m="+offset[0]+","+offset[1]+","+offset[2];
+            h.comparison=ref;
+        }
         try(Capture c=new Capture(Files.newBufferedWriter(f.toPath()),0,
-            "mode=angle_step_v2\nfinish_mode=hold\ncalibration=front_v1\nreference="+ref)) {
+            "mode=angle_step_v2\nfinish_mode=hold\ncalibration="+mode+"\nreference="+(offset==null?ref:""))) {
             double sweep=6+delay;
             for(int i=0;i<(sweep+4)*hz;i++) {
                 long t=i*1000000000L/hz;
                 double s=t/1e9;
                 boolean out=s<sweep;
                 double u=Math.max(0,Math.min(1,s-(out?2:sweep)));
+                if(first && out) u=1;
                 double b=2*Math.PI*u, angle=side*distance*1.7;
                 double theta=angle*((out?0:-1)+(out?-1:1)*(u-Math.sin(b)/(2*Math.PI)));
                 double acceleration=2*Math.PI*Math.sin(b);
@@ -39,18 +49,19 @@ public final class FrontTargetTest {
                 h.guide.accel(a,h.phase==SweepHold.Phase.READY);
                 h.guide.gyro(t,w,h.phase);h.gyro(t,w);
                 h.linear(t,linear);h.guide.linear(t,h);h.updateFront(t);
-                if(s>1.6 && s<2) check(h.phase==SweepHold.Phase.DRAW,"Waiting at front");
+                if(!first && s>1.6 && s<2) check(h.phase==SweepHold.Phase.DRAW,"Waiting at front");
                 if(s>5 && s<sweep) check(h.phase==SweepHold.Phase.READY,"Wait for swing");
-                if(s>sweep+.5 && s<sweep+.8) check(h.preview.contains("calibrated:true") &&
+                if(!first && s>sweep+.5 && s<sweep+.8) check(h.preview.contains("calibrated:true") &&
                     h.preview.contains("points:[["),"Live preview "+h.preview);
                 if(h.phase==SweepHold.Phase.DONE) break;
             }
-            check(h.phase==SweepHold.Phase.DONE && h.front<h.drawStart && h.drawEnd<h.cue,"Order");
+            check(h.phase==SweepHold.Phase.DONE && (first || (h.front<h.drawStart && h.drawEnd<h.cue)),"Order");
             c.finish("angle_step",h.cue,h);
         }
         Direction.Result result=Direction.read(f);
         check(result.target!=null,result.title);
         near(result.target.draw,distance);
+        if(offset!=null || first) return result;
         near(result.target.along,miss);
         near(result.target.cross,0);
         near(result.target.vertical,rise);
@@ -58,6 +69,15 @@ public final class FrontTargetTest {
         return result;
     }
     public static void main(String[] args) throws Exception {
+        StringWriter memory=new StringWriter(),disk=new StringWriter();
+        Capture pending=new Capture(memory,0,"test");
+        SweepHold next=new SweepHold(new double[3]);
+        pending.record(next,"gyro",100,100,3,new float[3],null);
+        pending.attach(memory,disk);
+        next.drawStart=200;
+        pending.record(next,"gyro",220,220,3,new float[3],null);
+        pending.finish("test");
+        check(disk.toString().contains("gyro,100,") && disk.toString().contains("gyro,220,"),"Baseline transfer");
         SweepHold stationary=new SweepHold(true);
         for(long t=0;t<15000000000L;t+=10000000L) {
             stationary.gyro(t,new float[3]);stationary.linear(t,new float[3]);
@@ -70,6 +90,21 @@ public final class FrontTargetTest {
             for(int hz:new int[]{50,100,200}) for(double d:new double[]{.30,.72,1.2,-.30,-.72,-1.2}) {
                 Direction.Result r=trial(hz,d,0,0,d==.72?15:0,f,"");
                 check(r.trace.contains("calibrated:true"),"Missing trace");
+            }
+            for(int side:new int[]{1,-1}) {
+                Direction.Result baseline=trial(100,.75*side,0,0,0,f,"",true,null);
+                check(baseline.target.first && baseline.hand==side,"Initial target");
+                Direction.Result shortStop=trial(100,.52*side,-.10,.05,0,swing,"",false,baseline.target.residual);
+                near(shortStop.target.along,-.1);
+                Direction.Result repeated=trial(100,1.15*side,0,0,0,swing,"",false,shortStop.target.residual);
+                near(repeated.target.along,-.1);
+                near(repeated.target.vertical,.05);
+                near(repeated.target.required,1.25);
+                Direction.Result corrected=trial(100,.68*side,.1,-.05,0,swing,f.getName(),false,repeated.target.residual);
+                near(corrected.target.along,0);
+                near(corrected.target.vertical,0);
+                near(corrected.target.cross,0);
+                check(corrected.pair!=null,"First finish comparison");
             }
             trial(100,.8,-.18,.1,0,f,"");
             Direction.Result pair=trial(100,.6,.11,-.09,0,swing,f.getName());

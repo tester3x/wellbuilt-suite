@@ -2,7 +2,7 @@
 
 Independent native Android application: `com.wellbuilt.motionrecorder`. No production-app integration, account, server, analytics, network permission or automatic upload. Minimum Android 8 / API 26. Android source is Java; the only build dependency is the Android Gradle plugin. iOS is researched, not implemented.
 
-Standalone test version **1.4 / code 138**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
+Standalone test version **1.5 / code 139**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
 
 ## Player profile and virtual power
 
@@ -14,25 +14,25 @@ These model constants are game settings. The estimates cannot measure a person's
 
 ## Cheek target and third-person replay
 
-The S24 display stays in portrait. The phone can move freely. The local WebGL scene uses original 3D models, requires WebGL in Android System WebView and makes no network requests. Each new attempt places the mint target at the front hold. The last valid practice for the detected hand remains the reference for comparing swing angles. **Compare swing** plays a third-person reconstruction, then holds a close-up. Tap **Replay swing** to repeat. **Saved swings** also supports previous hold-mode comparisons.
+The S24 display stays in portrait. The phone can move freely. The local WebGL scene uses original 3D models, requires WebGL in Android System WebView and makes no network requests. Each set places the mint target at the first practice finish. That practice remains the reference for comparing swing angles. **Compare swing** plays a third-person reconstruction, then holds a close-up. Tap **Replay swing** to repeat. **Saved swings** also supports previous hold-mode comparisons.
 
-The gold marker estimates where you finished relative to the front hold. Both views use two model units per meter and a 0.25 unit target radius. The replay curves the marker around the cheek. More than 12.5 cm perpendicular to the horizontal draw line flags uncertain depth. These are game settings. The replay uses normalized recorded progress and curvature with a mirrored arm and constant playback time. Historical recordings without a front marker retain their original comparison and trace scales.
+The gold marker estimates where you finished relative to the first practice finish. Both views use two model units per meter and a 0.25 unit target radius. The replay curves the marker around the cheek. More than 12.5 cm perpendicular to the horizontal draw line flags uncertain depth. These are game settings. The replay uses normalized recorded progress and curvature with a mirrored arm and constant playback time. Historical recordings without a front marker retain their original comparison and trace scales.
 
-## Front calibration and live practice
+## Practice finish calibration
 
-The phone starts at rest in front of you. The app estimates the draw and return from accelerometer and gyro samples in a shared frame anchored at the back hold. The two displacements are added. The algorithm assumes the phone is stationary during each hold and corrects velocity drift separately for each leg. It never forces the final position to match the first. The live line is provisional until the finish hold.
+A set starts at the back hold. The first sweep defines the origin at its finishing hold and has no accuracy score. Each subsequent recording starts while the phone is still there, before the acknowledgement tone. Accelerometer and gyro samples estimate both legs in a shared back-hold frame. Velocity is corrected separately for each leg assuming stationary holds. The preceding endpoint error is rotated from phone coordinates into that frame and added to the draw. This keeps the original target fixed in the estimate. The signed return error is projected along the required horizontal return, with vertical and off-axis errors reported separately.
 
-Draw is the estimated horizontal distance between the first two holds. Short or past measures the return along that line. Off axis is the magnitude perpendicular to that line in the horizontal plane. Vertical error uses gravity. A horizontal draw below 5 cm is treated as unclear. This is inertial estimation with no external tracker. Slow starts, sensor drift, unsteady holds, changing grip and body movement can shift the estimated endpoint.
+Draw measures the horizontal move from the previous finish. The live trace is provisional. Changes in grip, slow starts, body motion and accumulated inertial drift can bias results. Stay in place and start a new set after a break. The phone cannot verify the physical location of the first finish.
 
-A question mark indicates a tentative estimate based on the draw-back or movement so far. A positive swing around gravity indicates a conventional right-handed sweep, mirrored for left. A confirmed arc needs at least 18° and at least 52% net rotation relative to angular travel. A weak or reversing signal can trigger a retry. A backhand or deliberate wrist turn may mislead the detector. Both practice file names are stored on comparison so saved replay can select the matching one independently of subsequent practice. Setup yaw and tentative hand are stored in completed hold files.
+A question mark indicates a tentative estimate based on the draw-back or movement so far. A positive swing around gravity indicates a conventional right-handed sweep, mirrored for left. A confirmed arc needs at least 18° and at least 52% net rotation relative to angular travel. A weak or reversing signal can trigger a retry. A backhand or deliberate wrist turn may mislead the detector. The comparison references the first practice in the set. Setup yaw and tentative hand are stored in completed hold files.
 
 ## Practice and swing at your own pace
 
 Use media sound, a secure grip and clear space. Make controlled air gestures without contact or abrupt stops.
 
-1. Tap **Practice**. Hold the phone still at the intended finish in front of you for about 1.2 seconds until the short tone. Draw back naturally, then hold still for about 1.5 seconds until the long tone. Sweep back to the front mark whenever ready. Hold your finish for about one second until the double beep confirms a valid result.
-2. Tap **Compare swing** and repeat. You can turn between attempts. A successful practice replaces the reference for that hand only. Cancel an attempt or retry either step at any time.
-3. Neither step has a deadline. A ten-second rolling buffer keeps the baseline while you wait. After motion begins, any renewed movement resets the finish hold. New calibration CSVs store front_ns, draw_start_ns and draw_end_ns. In hold-mode CSVs, motion_start_ns, endpoint_ns and hold_confirmed_ns are relative to capture start. The endpoint marks the beginning of the confirmed hold.
+1. Tap **Practice**. Draw back, hold for about 1.5 seconds until the tone, sweep gently and hold your finish for about a second until the double beep.
+2. Draw back from there to practice again without tapping. Vary your draw and aim for the same finish. Tap **Compare swing** while still at the finish before the final draw, or tap **End set** to stop.
+3. Neither step has a deadline. A rolling baseline covers the wait. The first CSV uses first_finish. Later files store the original target, previous finish and residual_device_m for replay. In these files front_ns=1 denotes a carried hold. Earlier front_v1 captures without offsets use their own front hold.
 4. The headline compares elevation. Positive angles rise from horizontal. On legacy comparisons horizontal differences are positive counterclockwise as seen from above. Finish compares peak directions after aligning the held phones. Path compares the angle between peak velocity and net displacement in each trial. The app flags missing estimates or disagreement over 10° as uncertain. This is an experimental threshold. Speed and intensity refer to the most recent step. Drag the path view to rotate or tap to reset. **Saved swings** can reopen a comparison. A swing references its own original practice file by name. Preserve both CSVs.
 5. v128 single-file comparisons still replay with their original fixed cue times. When setup was moving, a distinct later burst (peak at least four times the pre-cue RMS) can yield an approximate result excluding pre-cue integration.
 

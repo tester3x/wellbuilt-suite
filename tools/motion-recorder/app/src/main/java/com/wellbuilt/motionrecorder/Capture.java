@@ -6,7 +6,12 @@ import java.util.*;
 /** Platform-free stream encoder. Each row is one event, never a resampled/joined row. */
 public final class Capture implements Closeable {
     public static final String HEADER = "sensor,timestamp_ns,elapsed_ns,arrival_ns,accuracy,x,y,z,v3,v4,v5,azimuth_rad,pitch_rad,roll_rad\n";
-    private final Writer out;
+    private Writer out;
+    synchronized void attach(StringWriter header,Writer disk) throws IOException {
+        if(closed || out!=header) throw new IOException("No pending header");
+        disk.write(header.toString());
+        out=disk;
+    }
     public final long startNs;
     private final Map<String, Stats> stats = new LinkedHashMap<>();
     private boolean closed;
@@ -91,6 +96,7 @@ public final class Capture implements Closeable {
             if (cueNs>0) out.write("# cue_ns=" + cueNs + "\n");
             if (hold!=null && hold.phase==SweepHold.Phase.DONE) {
                 out.write(hold.guide.setupSummary());
+                if(hold.residual!=null) out.write("# reference="+hold.comparison+"\n");
                 if(hold.front>0) out.write("# front_ns="+hold.front+"\n# draw_start_ns="+hold.drawStart
                     +"\n# draw_end_ns="+hold.drawEnd+"\n");
                 out.write("# motion_start_ns="+hold.start+"\n# endpoint_ns="+hold.endpoint

@@ -13,7 +13,14 @@ final class SweepHold {
     private boolean failed;
     volatile String preview;
 
+    String comparison="";
+    double[] residual;
     SweepHold() {}
+    SweepHold(double[] offset) {
+        residual=offset.clone();
+        front=1; // The preceding finish is already held at the file boundary.
+        phase=Phase.DRAW;
+    }
     SweepHold(boolean calibrate) {
         if(calibrate) phase=Phase.FRONT;
     }
@@ -27,14 +34,16 @@ final class SweepHold {
         if (drawStart==0 && stream.size()>600) stream.subList(0,200).clear();
     }
     void updateFront(long time) {
-        if (phase==Phase.FRONT) {
+        if(front==0 && phase!=Phase.FRONT) {
+            preview=guide.preview;
+        } else if (phase==Phase.FRONT) {
             preview="{hand:0,front:true,points:[]}";
         } else if (phase==Phase.DRAW || phase==Phase.SETUP) {
             preview="{hand:"+guide.hint+",setup:true,points:[]}";
         } else if(!failed) {
             try {
                 if(target==null) {
-                    target=new FrontTarget(accel,gyro,drawStart/1e9,drawEnd/1e9);
+                    target=new FrontTarget(accel,gyro,drawStart/1e9,drawEnd/1e9,residual);
                     preview="{hand:"+guide.hint+",calibrated:true,points:[]}";
                 }
                 if (phase==Phase.MOVING && time-lastPaint>=40_000_000L) {

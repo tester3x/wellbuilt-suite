@@ -213,7 +213,8 @@ final class SweepPair {
         String reference="",left="",right="";
         double cue, end;
         double front,drawStart,drawEnd,motionStart;
-        boolean calibrated;
+        boolean calibrated,firstFinish;
+        double[] residual;
         List<double[]> gyro=new ArrayList<>(), accel=new ArrayList<>();
         double[][] frame;
         int hand;
@@ -222,8 +223,13 @@ final class SweepPair {
             List<double[]> rows=FinishFrame.reconstruct(linear,gyro,frame,yaw,cue-0.5-1e-9,end);
             Stroke stroke=measure(rows,null,cue,end,null,name);
             stroke.hand=hand;
+            if(firstFinish) {
+                stroke.target=FrontTarget.establish(accel,gyro,frame,motionStart,end,hand);
+                stroke.trace=stroke.target.trace;
+                return stroke;
+            }
             if(calibrated) {
-                FrontTarget target=new FrontTarget(accel,gyro,drawStart,drawEnd);
+                FrontTarget target=new FrontTarget(accel,gyro,drawStart,drawEnd,residual);
                 stroke.target=target.returnToFront(accel,gyro,motionStart,end,hand,true);
                 stroke.trace=stroke.target.trace;
                 return stroke;
@@ -256,6 +262,16 @@ final class SweepPair {
                 if (line.startsWith("# practice_right=")) data.right=line.substring("# practice_right=".length());
                 if (line.startsWith("# cue_ns=")) data.cue=Long.parseLong(line.substring("# cue_ns=".length()))/1e9;
                 if (line.equals("# finish_mode=hold")) hold=true;
+                if(line.equals("# calibration=first_finish")) data.firstFinish=true;
+                if(line.startsWith("# residual_device_m=")) {
+                    String[] xyz=line.substring("# residual_device_m=".length()).split(",");
+                    if(xyz.length!=3) throw new IllegalArgumentException("Invalid finish offset");
+                    data.residual=new double[3];
+                    for(int n=0;n<3;n++) {
+                        data.residual[n]=Double.parseDouble(xyz[n]);
+                        if(!Double.isFinite(data.residual[n])) throw new IllegalArgumentException("Invalid finish offset");
+                    }
+                }
                 if (line.equals("# calibration=front_v1")) data.calibrated=true;
                 if (line.startsWith("# front_ns=")) data.front=Long.parseLong(line.substring("# front_ns=".length()))/1e9;
                 if (line.startsWith("# draw_start_ns=")) data.drawStart=Long.parseLong(line.substring("# draw_start_ns=".length()))/1e9;
