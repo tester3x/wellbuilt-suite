@@ -2,13 +2,22 @@
 
 Independent native Android application: `com.wellbuilt.motionrecorder`. No production-app integration, account, server, analytics, network permission or automatic upload. Minimum Android 8 / API 26. Android source is Java; the only build dependency is the Android Gradle plugin. iOS is researched, not implemented.
 
-Standalone test version **0.2 / code 126**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
+Standalone test version **0.3 / code 127**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
 
 ## Test a direction
 
 Hold the S24 upright in portrait with the screen facing you. Tap **Test direction**, stay still for four seconds, then make one gentle air sweep when **MOVE** appears. Hold still at the end. After nine seconds the recording saves automatically and the top panel shows the estimated direction. No contact, force or distance target is needed.
 
 **Check saved direction** analyzes a local recording without modifying it. Manual recording also shows a result after saving. Use the same four-second still start for both. A short recording, missing data or no clear sweep can yield no direction. The estimator assumes one cardinal sweep and can mistake handling for motion. It does not recognize grip slips. See [replay notes](GESTURE-REPLAY.md) for test limits.
+
+## Speed and intensity
+
+After a guided test, manual capture or saved replay, the two readings below the arrow describe the same sweep. Raw CSVs stay unchanged. A dash means the measurement is unavailable, including when a capture ends too early to observe braking.
+
+- Estimated peak speed (m/s) is the largest forward velocity along the selected phone axis. Trapezoidal integration uses actual event timestamps. A linear velocity correction assumes zero speed at both ends of the measurement interval. Keep the phone upright and still before and after one sweep. Tilt, sensor filtering, drift and repeated gestures can distort the estimate. Physical speed has not been calibrated against a reference instrument.
+- Intensity (m/s²) is the largest gravity-compensated XYZ acceleration magnitude in that interval, including braking. It is not force or a score.
+
+The interval starts 0.75 s before the selected direction window ends, no earlier than the four-second cue, and extends 2 s beyond that window. At least 1.9 s of follow-up is required. The sensor summaries below the graph still describe the full recording.
 
 ## Manual capture
 

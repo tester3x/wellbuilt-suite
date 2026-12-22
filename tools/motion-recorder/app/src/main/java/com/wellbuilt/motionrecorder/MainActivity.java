@@ -34,7 +34,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private TextView state, readings;
     private Button start, stop, exports, test, replay;
     private TextView result;
-    private volatile String direction = "Ready";
+    private volatile Direction.Result direction = new Direction.Result("Ready");
+    private Direction.Result displayed;
+    private TextView speed, intensity;
     private volatile long guidedStart;
     private final Runnable guidedStop = () -> stopCapture("direction_test");
     private EditText label;
@@ -45,7 +47,13 @@ public final class MainActivity extends Activity implements SensorEventListener 
         @Override public void run() {
             state.setText(message); readings.setText(summary);
             long since = guidedStart;
-            String display = direction;
+            Direction.Result reading = direction;
+            String display = reading.title;
+            if (reading != displayed) {
+                displayed = reading;
+                speed.setText(metric("Est. peak speed", reading.speed, "m/s"));
+                intensity.setText(metric("Intensity", reading.intensity, "m/s²"));
+            }
             if (since != 0) {
                 long elapsed = (SystemClock.elapsedRealtimeNanos()-since)/1000000;
                 long remaining = Direction.LEAD_MS - elapsed;
@@ -87,16 +95,21 @@ public final class MainActivity extends Activity implements SensorEventListener 
             return insets;
         });
         text(body,"Motion Recorder",26);
-        result = text(body,direction,30);
+        result = text(body,direction.title,30);
         result.setGravity(Gravity.CENTER);
         result.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         result.setBackgroundColor(0xff103646);
         result.setTextColor(0xffffffff);
         result.setPadding(12,28,12,28);
         result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        LinearLayout metrics = new LinearLayout(this);
+        metrics.setBackgroundColor(0xff164859);
+        body.addView(metrics);
+        speed = metricView(metrics);
+        intensity = metricView(metrics);
         test = button(body,"Test direction", v -> { scroll.scrollTo(0,0); begin(true); });
         text(body,"Hold upright, screen facing you. Wait for MOVE, make one gentle sweep, then hold still. The test saves automatically.",16);
-        text(body,"Controlled air gestures only. Keep a firm grip and clear space. No contact tests. Acceleration is not impact force.",16);
+        text(body,"Keep a firm grip in clear space. Air gestures only. Speed assumes a still start and finish. Intensity is peak linear acceleration, not impact force.",15);
         label = new EditText(this); label.setHint("Trial label: right sweep, slow, folded…"); label.setSingleLine(true); body.addView(label);
         rate = spinner(body, new String[]{"100 Hz requested", "50 Hz requested", "200 Hz requested"});
         start = button(body,"Start recording", v -> begin(false));
@@ -122,6 +135,17 @@ public final class MainActivity extends Activity implements SensorEventListener 
         }
     }
 
+    private static String metric(String name, double value, String unit) {
+        return name + "\n" + (Double.isFinite(value) ? String.format(Locale.US,"%.2f %s",value,unit) : "—");
+    }
+    private TextView metricView(LinearLayout row) {
+        TextView view = text(row,"",17);
+        view.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
+        view.setGravity(Gravity.CENTER);
+        view.setTextColor(0xffe1fffb);
+        view.setPadding(4,16,4,18);
+        return view;
+    }
     private TextView text(LinearLayout parent,String value,int size) {
         TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setPadding(0,10,0,10); parent.addView(t); return t;
     }
@@ -138,9 +162,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if (busy) return;
         int displayRotation = getWindowManager().getDefaultDisplay().getRotation();
         if (guided && displayRotation != Surface.ROTATION_0) {
-            direction = "Use upright portrait"; return;
+            direction = new Direction.Result("Use upright portrait"); return;
         }
-        direction = guided ? "Get ready" : "Recording";
+        direction = new Direction.Result(guided ? "Get ready" : "Recording");
         busy = true; start.setEnabled(false); exports.setEnabled(false);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         int interval = new int[]{10000,20000,5000}[rate.getSelectedItemPosition()];
@@ -223,22 +247,22 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 if (!activeFile.renameTo(complete)) throw new IOException("Saved data but could not finalize filename");
                 message = "Saved · " + reason + "\n" + complete.getName();
                 showDirection(complete);
-            } catch (IOException e) { direction = "Save incomplete"; message = "Save incomplete: " + e.getMessage() + ". Partial capture remains exportable."; }
+            } catch (IOException e) { direction = new Direction.Result("Save incomplete"); message = "Save incomplete: " + e.getMessage() + ". Partial capture remains exportable."; }
             finally { capture = null; }
         }
         busy = false;
     }
     private void failCapture(Exception e) {
-        worker.removeCallbacks(guidedStop); guidedStart = 0; direction = "Capture error";
+        worker.removeCallbacks(guidedStop); guidedStart = 0; direction = new Direction.Result("Capture error");
         manager.unregisterListener(this); worker.removeCallbacks(limit);
         if (capture != null) { try { capture.close(); } catch (IOException ignored) {} capture = null; }
         busy = false; message = "Capture error: " + e.getMessage() + ". Any partial file is available under Export.";
     }
 
     private void showDirection(File file) {
-        direction = "Checking…";
+        direction = new Direction.Result("Checking…");
         try { direction = Direction.read(file); }
-        catch (IOException e) { direction = "Cannot read recording"; }
+        catch (IOException e) { direction = new Direction.Result("Cannot read recording"); }
     }
     private void chooseCapture(boolean check) {
         if (busy) return;
