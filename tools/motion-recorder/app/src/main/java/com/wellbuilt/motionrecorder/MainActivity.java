@@ -151,7 +151,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         swing = button(body,"2   Compare swing", v -> { scroll.scrollTo(0,0); begin(true,true,true); });
         text(body,"Use any comfortable grip for both steps. Hold still until the long tone, make one gentle air sweep, then hold until the double beep. Repeat either step anytime.",15);
         test = button(body,"Test direction", v -> { scroll.scrollTo(0,0); begin(true); });
-        text(body,"Hold upright, screen facing you. Wait for MOVE, make one gentle sweep, then hold still. The test saves automatically.",16);
+        text(body,"For a single direction test, wait for MOVE, make one gentle sweep, then hold still. The test saves automatically.",16);
         text(body,"Keep a firm grip in clear space. Air gestures only. Speed assumes a still start and finish. Intensity is peak linear acceleration, not impact force.",15);
         label = new EditText(this); label.setHint("Trial label: right sweep, slow, folded…"); label.setSingleLine(true); body.addView(label);
         rate = spinner(body, new String[]{"100 Hz requested", "50 Hz requested", "200 Hz requested"});
@@ -205,9 +205,6 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private void begin(boolean guided, boolean pair, boolean actual) {
         if (busy) return;
         int displayRotation = getWindowManager().getDefaultDisplay().getRotation();
-        if (guided && !pair && displayRotation != Surface.ROTATION_0) {
-            direction = new Direction.Result("Use upright portrait"); return;
-        }
         if (pair) {
             if (sensors[2]==null || sensors[3]==null) {
                 direction = new Direction.Result("Missing motion sensors"); return;
@@ -255,7 +252,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                     + "\nrotation v3=quaternion_w (if supplied), v4=heading_accuracy_rad (if supplied)"
                     + "\nuncal v3/v4/v5=platform_bias_estimate_xyz; other absent components=empty"
                     + "\n" + capabilities + registration
-                    + (pair ? "mode=angle_step_v2\nreference="+ref+"\n" : "");
+                    + (pair ? "mode=angle_step_v2\nreference="+ref+"\n" : "mode=free_axis_v1\n");
                 Writer writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(activeFile),StandardCharsets.UTF_8));
                 try { capture = new Capture(writer,startNs,metadata); }
                 catch (IOException e) { writer.close(); throw e; }
@@ -398,10 +395,6 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
     @Override protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b); if (exportFile != null) b.putString("export",exportFile.getName());
-    }
-    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
-        super.onConfigurationChanged(config);
-        if (busy && !paired) worker.post(() -> stopCapture("screen_left_or_configuration_changed"));
     }
     @Override protected void onResume() { super.onResume(); resumed = true; ui.post(tick); }
     @Override protected void onPause() {

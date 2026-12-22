@@ -74,6 +74,18 @@ public final class SweepPairTest {
         } finally { practice.delete(); swing.delete(); }
     }
     public static void main(String[] args) throws Exception {
+        for (double tilt:new double[]{0,45,90,-90,150,180}) {
+            List<double[]> lin=new ArrayList<>(),rot=new ArrayList<>();
+            for (int i=0;i<900;i++) {
+                double t=i/100., twist=Math.toRadians(tilt)+Math.sin(5*t);
+                double a=Math.cos(twist/2)/Math.sqrt(2),b=Math.sin(twist/2)/Math.sqrt(2);
+                double accel=(t>=5 && t<5.5)?1:0;
+                lin.add(new double[]{t,accel*Math.cos(twist),-accel*Math.sin(twist),0});
+                rot.add(new double[]{t,a,-b,b,a});
+            }
+            if (!Direction.predict(SweepPair.align(lin,rot)).title.equals("→ RIGHT"))
+                throw new AssertionError("Rolled direction "+tilt);
+        }
         for (double tilt:new double[]{0,45,90,-90,150}) separateSteps(tilt);
         for (int rate:new int[]{50,100,200}) for (double grip:new double[]{0,90,165}) {
             for (double angle:new double[]{15,-10,35,165}) {

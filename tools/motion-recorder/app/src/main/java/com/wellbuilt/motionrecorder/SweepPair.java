@@ -89,6 +89,35 @@ final class SweepPair {
         return new double[]{x+w*tx+j*tz-k*ty, y+w*ty+k*tx-i*tz, z+w*tz+i*ty-j*tx};
     }
 
+    // Screen normal gives a horizontal reference independent of wrist roll.
+    // When the screen faces straight up/down, use a projected device edge instead.
+    private static double[] horizontal(double[] a,double[] b,double t) {
+        double[] normal=rotate(a,b,t,0,0,1);
+        double[] x={-normal[1],normal[0],0};
+        if (norm(x)<0.3) x=rotate(a,b,t,1,0,0);
+        double h=Math.hypot(x[0],x[1]);
+        return new double[]{x[0]/h,x[1]/h,0};
+    }
+
+    static List<double[]> align(List<double[]> linear,List<double[]> rotation) {
+        if (rotation.size()<2) throw new IllegalArgumentException("Missing orientation");
+        int r=1;
+        while (r<rotation.size()-1 && rotation.get(r)[0]<3.5) r++;
+        double[] right=horizontal(rotation.get(r-1),rotation.get(r),rotation.get(r)[0]);
+        List<double[]> aligned=new ArrayList<>();
+        r=1;
+        for (double[] row:linear) {
+            double t=row[0];
+            if (t<rotation.get(0)[0] || t>rotation.get(rotation.size()-1)[0]) continue;
+            while (r<rotation.size()-1 && rotation.get(r)[0]<t) r++;
+            double[] a=rotation.get(r-1), b=rotation.get(r);
+            if (b[0]<=a[0] || b[0]-a[0]>0.08) throw new IllegalArgumentException("Sensor gap");
+            double[] v=rotate(a,b,t,row[1],row[2],row[3]);
+            aligned.add(new double[]{t,dot(v,right),v[2],right[0]*v[1]-right[1]*v[0]});
+        }
+        return aligned;
+    }
+
     // Each stroke starts and finishes at rest. Never integrate through a grip change.
     static Stroke measure(List<double[]> linear, List<double[]> rotation, double cue,
                           double[] right, String name) {
@@ -108,12 +137,7 @@ final class SweepPair {
                 throw new IllegalArgumentException("Sensor gap");
             double[] acc=rotate(a,b,t,row[1],row[2],row[3]);
             if (previous==null && right!=null) {
-                double[] x=rotate(a,b,t,1,0,0);
-                // If the phone's short edge points vertically, use the long edge
-                // for the initial camera heading only. Scoring stays in world axes.
-                if (Math.hypot(x[0],x[1])<0.4) x=rotate(a,b,t,0,1,0);
-                double h=Math.hypot(x[0],x[1]);
-                right[0]=x[0]/h; right[1]=x[1]/h;
+                System.arraycopy(horizontal(a,b,t),0,right,0,3);
             }
             if (t<cue) { noise+=dot(acc,acc); still++; }
             else peak=Math.max(peak,norm(acc));

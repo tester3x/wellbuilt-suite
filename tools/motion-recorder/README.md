@@ -2,23 +2,23 @@
 
 Independent native Android application: `com.wellbuilt.motionrecorder`. No production-app integration, account, server, analytics, network permission or automatic upload. Minimum Android 8 / API 26. Android source is Java; the only build dependency is the Android Gradle plugin. iOS is researched, not implemented.
 
-Standalone test version **0.6 / code 130**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
+Standalone test version **0.7 / code 131**. [RECEIPT.md](RECEIPT.md) covers the earlier v125 build.
 
 ## Practice and swing at your own pace
 
 Use media sound, a secure grip and clear space. Make controlled air gestures without contact or abrupt stops.
 
-1. Tap **Practice**. Use any comfortable grip with the screen visible. Hold still until the long tone, then make one practice sweep and hold still until the completion sound. Review your estimated angle. Repeat as often as desired. A successful practice replaces the reference for future swings.
+1. Tap **Practice**. Use any comfortable grip. Hold still until the long tone, then make one practice sweep and hold still until the completion sound. Review your estimated angle. Repeat as often as desired. A successful practice replaces the reference for future swings.
 2. Take as much time as you like. Tap **Compare swing** when ready. Keep or adjust your grip and settle into the starting position. The app waits at least five seconds for setup, then checks for 0.6 seconds of low motion. Wait for the long tone. Repeat your sweep, then hold still until the completion sound.
 3. Once armed, each step has a 30-second setup timeout and up to 20 seconds after the tone to begin moving. Motion detection starts the final 3.7 seconds of recording. There is no timer between steps. Retrying a swing keeps the last successful practice, including after restarting. Keep facing the same direction.
 4. The headline compares elevation. Positive angles rise from horizontal. The 3D difference also includes changes of heading, with 0° indicating aligned directions and 180° opposite. Speed and intensity refer to the most recent step. Drag the path view to rotate or tap to reset. **Check saved motion** can reopen a comparison. A swing references its own original practice file by name. Preserve both CSVs.
 5. v128 single-file comparisons still replay with their original fixed cue times. When setup was moving, a distinct later burst (peak at least four times the pre-cue RMS) can yield an approximate result excluding pre-cue integration.
 
-This measures the direction of estimated peak 3D phone velocity, not a palm angle or physical contact point. Analysis spans 0.5 seconds before to 3.5 seconds after the motion anchor, set to half a second before detection but no earlier than the cue. Linear acceleration samples are rotated into Android's east/north/up frame with time-aligned, normalized quaternion interpolation. Velocity is integrated separately with a zero-velocity assumption at each endpoint. Paths are integrated estimates from a shared origin on the same scale, with horizontal axes relative to the phone’s initial X axis (Y if X is nearly vertical). Changes in grip outside the windows are excluded. Tilt estimation errors, magnetic interference, wrist rotation about a pivot, motion at the boundaries or several strokes can distort results. No camera or external service is used.
+This measures the direction of estimated peak 3D phone velocity, not a palm angle or physical contact point. Analysis spans 0.5 seconds before to 3.5 seconds after the motion anchor, set to half a second before detection but no earlier than the cue. Linear acceleration samples are rotated into Android's east/north/up frame with time-aligned, normalized quaternion interpolation. Velocity is integrated separately with a zero-velocity assumption at each endpoint. Paths are integrated estimates from a shared origin on the same scale, with view heading based on the practice screen normal (phone edge for a flat screen). Changes in grip outside the windows are excluded. Tilt estimation errors, magnetic interference, wrist rotation about a pivot, motion at the boundaries or several strokes can distort results. No camera or external service is used.
 
 ## Test a direction
 
-Hold the S24 upright in portrait with the screen facing you. Tap **Test direction**, stay still for four seconds, then make one gentle air sweep when **MOVE** appears. Hold still at the end. After nine seconds the recording saves automatically and the top panel shows the estimated direction. No contact, force or distance target is needed.
+Use any comfortable grip. Tap **Test direction**, stay still for four seconds, then make one gentle air sweep when **MOVE** appears. Hold still at the end. After nine seconds the recording saves automatically and the top panel shows the estimated direction. No contact, force or distance target is needed.
 
 **Check saved motion** analyzes a local recording without modifying it. Manual recording also shows a result after saving. Use the same four-second still start for both. A short recording, missing data or no clear sweep can yield no direction. The estimator assumes one cardinal sweep and can mistake handling for motion. It does not recognize grip slips. See [replay notes](GESTURE-REPLAY.md) for test limits.
 
@@ -26,16 +26,18 @@ Hold the S24 upright in portrait with the screen facing you. Tap **Test directio
 
 After a guided test, manual capture or saved replay, the two readings below the arrow describe the same sweep. Raw CSVs stay unchanged. A dash means the measurement is unavailable, including when a capture ends too early to observe braking.
 
-- Estimated peak speed (m/s) is the largest forward velocity along the selected phone axis. Trapezoidal integration uses actual event timestamps. A linear velocity correction assumes zero speed at both ends of the measurement interval. Keep the phone upright and still before and after one sweep. Tilt, sensor filtering, drift and repeated gestures can distort the estimate. Physical speed has not been calibrated against a reference instrument.
+- Estimated peak speed (m/s) is the largest forward velocity along the selected axis in solo mode or the estimated 3D speed in paired mode. Trapezoidal integration uses actual event timestamps. A linear velocity correction assumes zero speed at both ends of the measurement interval. Hold still before and after one sweep. Tilt, sensor filtering, drift and repeated gestures can distort the estimate. Physical speed has not been calibrated against a reference instrument.
 - Intensity (m/s²) is the largest gravity-compensated XYZ acceleration magnitude in that interval, including braking. It is not force or a score.
 
-The interval starts 0.75 s before the selected direction window ends, no earlier than the four-second cue, and extends 2 s beyond that window. At least 1.9 s of follow-up is required. The sensor summaries below the graph still describe the full recording.
+New solo recordings use gravity for vertical and the screen-facing direction near 3.5 seconds as a heading reference. A flat screen uses its X edge instead. The app cannot know the player’s facing direction from the phone alone. Previous portrait recordings retain their original results.
+
+For solo tests the interval starts 0.75 s before the selected direction window ends, no earlier than the four-second cue, and extends 2 s beyond that window. At least 1.9 s of follow-up is required. The sensor summaries below the graph still describe the full recording.
 
 ## Manual capture
 
 1. Start on the Galaxy S24 after a separately authorized installation. Open **Motion Recorder**. Read the sensor capability list; do not assume all streams exist. Save the build receipt with the trial results.
 2. Keep a firm grip in clear space. Use gentle, controlled air gestures only, with no contact with a person or object. Avoid speed/strength contests. For Z Fold comparisons, record the fold state and grip and keep them fixed throughout a trial.
-3. Enter a trial label, choose 50, 100 or 200 Hz requested rate, then **Start recording**. Begin with 3 seconds still, perform one small gesture, then remain still for 3 seconds. **Stop and save**. Capture also stops on leaving the screen, rotation/configuration change, or after 60 seconds.
+3. Enter a trial label, choose 50, 100 or 200 Hz requested rate, then **Start recording**. Begin with 3 seconds still, perform one small gesture, then remain still for 3 seconds. **Stop and save**. Capture also stops on leaving the screen or after 60 seconds.
 4. Choose a stream above the graph to see X/red, Y/green, Z/blue over the latest three seconds. Graph scaling is automatic and labeled; compare numeric peaks, not graph height across trials. Acquisition is independent of the 10 Hz UI refresh. Peaks/rates are per stream for the whole current capture. Orientation has its own last-event timestamp.
 5. **Export a saved CSV…** lists retained recordings, newest first. Choose a capture, then a local destination such as Downloads in the Android document picker. The app never uploads automatically; a cloud document-provider destination selected by the user can upload the exported file. Use a local destination to keep captures on the phone.
 

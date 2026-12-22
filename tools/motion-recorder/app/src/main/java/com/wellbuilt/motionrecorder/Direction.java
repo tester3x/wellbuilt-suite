@@ -45,7 +45,8 @@ final class Direction {
         if (file.getName().endsWith(".partial.csv")) return new Result("Incomplete recording");
         List<double[]> rows = new ArrayList<>();
         String last = "";
-        boolean portrait=true;
+        boolean free=false;
+        List<double[]> rotation=new ArrayList<>();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                 new FileInputStream(file), StandardCharsets.UTF_8))) {
             String line;
@@ -59,8 +60,14 @@ final class Direction {
                     try { return new Result(SweepPair.read(file)); }
                     catch (IllegalArgumentException e) { return new Result(e.getMessage()); }
                 }
-                if (line.startsWith("# requested_interval_us=")) portrait=line.endsWith("display_rotation=0");
-                if (!portrait && line.equals(Capture.HEADER.trim())) return new Result("Use upright portrait");
+                if (line.equals("# mode=free_axis_v1") ||
+                    (line.startsWith("# requested_interval_us=") && !line.endsWith("display_rotation=0"))) free=true;
+                if (free && line.startsWith("rotation,")) {
+                    String[] f=line.split(",",-1);
+                    if (f.length!=14) return new Result(BAD);
+                    rotation.add(new double[]{Long.parseLong(f[2])/1e9,Double.parseDouble(f[5]),
+                        Double.parseDouble(f[6]),Double.parseDouble(f[7]),Double.parseDouble(f[8])});
+                }
                 if (!line.startsWith("linear,")) continue;
                 String[] f = line.split(",", -1);
                 if (f.length != 14) return new Result(BAD);
@@ -69,7 +76,9 @@ final class Direction {
             }
         } catch (NumberFormatException e) { return new Result(BAD); }
         if (!last.equals("# complete=true")) return new Result("Incomplete recording");
-        return predict(rows);
+        if (!free) return predict(rows); // Keep historical portrait replays reproducible.
+        try { return predict(SweepPair.align(rows,rotation)); }
+        catch (IllegalArgumentException e) { return new Result(e.getMessage()); }
     }
 
     static Result predict(List<double[]> rows) {
