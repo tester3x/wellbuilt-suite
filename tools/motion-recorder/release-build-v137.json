@@ -1,0 +1,20 @@
+{
+  "dateLocal": "2026-12-22",
+  "checkout": "C:/dev/TicketTimeExpo/tmp/suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "package": "com.wellbuilt.motionrecorder",
+  "versionCode": 137,
+  "versionName": "1.3",
+  "sourceCommit": "8fd5a792b744697ec77d7daf44aa0ceecd4767ca",
+  "reservation": "android-release-v137",
+  "reservationTagObject": "4547ae292dec9cbfb8f34c9dc98dc2f4023aaace",
+  "reconciliation": "Installed v136 ancestor. No known store/cloud version. Fresh origin branches and tags, no remote-only recorder changes. Unpushed work unseen. Clean pushed registered source and remote annotated reservation verified. Changes limited to tools/motion-recorder.",
+  "buildMethod": "Local JDK 21 Android SDK 36 Gradle 8.14.3 wrapper --offline :app:assembleDebug :app:lintDebug",
+  "artifact": "tools/motion-recorder/test-output/motion-recorder-v137.apk",
+  "apkSha256": "b20c9ccd739c24c5247d4276ed7cbcaacc435225176f009fb3f1e87f808290b9",
+  "signingCertificateSha256": "fcbe5de33e950d8722e7ceac7955206696c22a3fbc45a1fcdcd81b093cdf3775",
+  "checks": "27 capture, 29 direction, 25 measurement, 149 numeric checks, holds, reverse gyro, rotation, disagreement, gap, replay, hand detection, virtual power interpolation and validation at 50/100/200 Hz, 7 Python tests. Eight existing practice and comparison replays checked with synthetic profile. Lint 0 errors, 7 warnings. Verified single existing debug signer, alignment and package.",
+  "device": "S24 Ultra user 0 v137 installed APK SHA256 matches. All 89 prior filenames retained. Verified form entry, save, edit, clear and replay recalculation at 98.5 virtual W and 24.5 J for 024756 with temporary 70 inch 180 lb test profile, then removed example profile. Fold untouched. No impact calibration or KO model."
+}
