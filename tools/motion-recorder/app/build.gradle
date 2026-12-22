@@ -1,0 +1,26 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.wellbuilt.motionrecorder'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.wellbuilt.motionrecorder'
+        minSdk 26
+        targetSdk 36
+        // Repository-wide reservation sequence; independent of the Suite app version.
+        versionCode 124
+        versionName '0.1'
+    }
+    signingConfigs {
+        debug {
+            storeFile file(new File(System.getProperty('user.home'), '.android/debug.keystore'))
+            if (!storeFile.isFile()) {
+                throw new GradleException('Existing debug signer missing; do not generate a replacement.')
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

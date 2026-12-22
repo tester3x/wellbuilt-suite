@@ -1,0 +1,246 @@
+package com.wellbuilt.motionrecorder;
+
+import android.app.*;
+import android.content.*;
+import android.hardware.*;
+import android.net.Uri;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.*;
+
+public final class MainActivity extends Activity implements SensorEventListener {
+    private static final int EXPORT = 1;
+    private static final int[] TYPES = {Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_GYROSCOPE,
+        Sensor.TYPE_LINEAR_ACCELERATION, Sensor.TYPE_ROTATION_VECTOR,
+        Sensor.TYPE_ACCELEROMETER_UNCALIBRATED, Sensor.TYPE_GYROSCOPE_UNCALIBRATED};
+    private static final String[] NAMES = {"accel", "gyro", "linear", "rotation", "accel_uncal", "gyro_uncal"};
+    private static final String[] UNITS = {"m/s²", "rad/s", "m/s²", "unitless", "m/s²", "rad/s"};
+    private SensorManager manager;
+    private final Sensor[] sensors = new Sensor[TYPES.length];
+    private HandlerThread thread;
+    private Handler worker;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private Capture capture; // Worker-thread only. Sensor callbacks use that same queue.
+    private String orientationReading = "Orientation: awaiting rotation-vector event (or unavailable).\n";
+    private File activeFile, exportFile;
+    private volatile boolean busy, resumed;
+    private volatile int graphIndex;
+    private volatile String message = "Ready. Start a capture to see live motion.", summary = "";
+    private String capabilities;
+    private TextView state, readings;
+    private Button start, stop, exports;
+    private EditText label;
+    private Spinner rate;
+    private TraceView trace;
+    private final Runnable limit = () -> stopCapture("60_second_limit");
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            state.setText(message); readings.setText(summary);
+            start.setEnabled(!busy); stop.setEnabled(busy); exports.setEnabled(!busy);
+            rate.setEnabled(!busy); label.setEnabled(!busy);
+            if (!busy) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            trace.invalidate();
+            ui.postDelayed(this, 100);
+        }
+    };
+
+    @Override public void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        manager = (SensorManager)getSystemService(SENSOR_SERVICE);
+        StringBuilder caps = new StringBuilder();
+        for (int i=0; i<TYPES.length; i++) {
+            sensors[i] = manager.getDefaultSensor(TYPES[i]);
+            Sensor s = sensors[i];
+            caps.append(NAMES[i]).append(" [").append(UNITS[i]).append("]: ");
+            if (s == null) caps.append("unavailable\n");
+            else caps.append(s.getName()).append(" / ").append(s.getVendor())
+                .append("; version=").append(s.getVersion()).append("; range=").append(s.getMaximumRange())
+                .append("; resolution=").append(s.getResolution()).append("; minDelay_us=")
+                .append(s.getMinDelay()).append("\n");
+        }
+        capabilities = caps.toString();
+        thread = new HandlerThread("motion-capture"); thread.start(); worker = new Handler(thread.getLooper());
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout body = new LinearLayout(this); body.setOrientation(LinearLayout.VERTICAL); body.setPadding(24,24,24,24);
+        scroll.addView(body); setContentView(scroll);
+        scroll.setOnApplyWindowInsetsListener((v,insets) -> {
+            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                         insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+        text(body,"Motion Recorder",26);
+        text(body,"Controlled air gestures only. Keep a firm grip and clear space. No contact tests. Acceleration is not impact force.",16);
+        label = new EditText(this); label.setHint("Trial label: right sweep, slow, folded…"); label.setSingleLine(true); body.addView(label);
+        rate = spinner(body, new String[]{"100 Hz requested", "50 Hz requested", "200 Hz requested"});
+        start = button(body,"Start recording", v -> begin());
+        stop = button(body,"Stop and save", v -> worker.post(() -> stopCapture("user_stop")));
+        exports = button(body,"Export a saved CSV…", v -> chooseCapture());
+        state = text(body,message,16);
+        Spinner graph = spinner(body,new String[]{"Acceleration · m/s²", "Gyroscope · rad/s", "Linear acceleration · m/s²", "Rotation vector · unitless", "Uncalibrated acceleration · m/s²", "Uncalibrated gyro · rad/s"});
+        graph.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
+                worker.post(() -> { graphIndex = pos; trace.reset(UNITS[pos]); });
+            }
+            public void onNothingSelected(AdapterView<?> p) {}
+        });
+        trace = new TraceView(this); body.addView(trace,new LinearLayout.LayoutParams(-1,280));
+        readings = text(body,"",14);
+        text(body,"Peaks are vector magnitudes in each sensor's units. Rotation-vector magnitude is not an angle. Rate is measured from sensor timestamps; graph refresh is 10 Hz. Capture stops after 60 seconds or when leaving this screen.",14);
+        text(body,"Sensor capabilities\n" + capabilities,14);
+        text(body,"Axes use the device's natural orientation: +X right, +Y top, +Z out of screen. Screen rotation does not remap readings. Keep fold state fixed per trial. Missing/failed streams have no rows, never fabricated zeros.",14);
+        if (saved != null) {
+            String pending = saved.getString("export");
+            if (pending != null && new File(pending).getName().equals(pending)) exportFile = new File(captureDir(),pending);
+        }
+    }
+
+    private TextView text(LinearLayout parent,String value,int size) {
+        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setPadding(0,10,0,10); parent.addView(t); return t;
+    }
+    private Button button(LinearLayout p,String title,View.OnClickListener action) {
+        Button b = new Button(this); b.setText(title); b.setOnClickListener(action); p.addView(b); return b;
+    }
+    private Spinner spinner(LinearLayout p,String[] choices) {
+        Spinner s = new Spinner(this); ArrayAdapter<String> a = new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,choices);
+        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); s.setAdapter(a); p.addView(s); return s;
+    }
+    private File captureDir() { return new File(getFilesDir(),"captures"); }
+
+    private void begin() {
+        if (busy) return;
+        busy = true; start.setEnabled(false); exports.setEnabled(false);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        int interval = new int[]{10000,20000,5000}[rate.getSelectedItemPosition()];
+        String trial = label.getText().toString();
+        int displayRotation = getWindowManager().getDefaultDisplay().getRotation();
+        worker.post(() -> {
+            if (!resumed) { busy = false; return; }
+            try {
+                File dir = captureDir();
+                if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Cannot create capture folder");
+                long startNs = SystemClock.elapsedRealtimeNanos();
+                String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss",Locale.US).format(new Date());
+                activeFile = new File(dir,"motion-" + stamp + "-" + UUID.randomUUID() + ".partial.csv");
+                StringBuilder registration = new StringBuilder(); int registered = 0;
+                for (int i=0;i<sensors.length;i++) {
+                    boolean ok = sensors[i] != null && manager.registerListener(this,sensors[i],interval,0,worker);
+                    registration.append(NAMES[i]).append("_registered=").append(ok).append('\n');
+                    if (ok) registered++;
+                }
+                if (registered == 0) throw new IOException("No sensors could be registered");
+                android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(),0);
+                long version = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+                String metadata = "package=" + getPackageName() + "; version=" + info.versionName + " (" + version + ")\n"
+                    + "manufacturer=" + Build.MANUFACTURER + "; model=" + Build.MODEL + "; sdk=" + Build.VERSION.SDK_INT
+                    + "\nlabel=" + trial + "\nstart_wall_ms=" + System.currentTimeMillis() + "; start_elapsed_ns=" + startNs
+                    + "\nrequested_interval_us=" + interval + "; display_rotation=" + displayRotation
+                    + "\nframe=device_natural; orientation=rotation_vector_east_north_up; Euler=radians"
+                    + "\naccel/linear/accel_uncal=m/s^2; gyro/gyro_uncal=rad/s; rotation=unitless"
+                    + "\nrotation v3=quaternion_w (if supplied), v4=heading_accuracy_rad (if supplied)"
+                    + "\nuncal v3/v4/v5=platform_bias_estimate_xyz; other absent components=empty"
+                    + "\n" + capabilities + registration;
+                Writer writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(activeFile),StandardCharsets.UTF_8));
+                try { capture = new Capture(writer,startNs,metadata); }
+                catch (IOException e) { writer.close(); throw e; }
+                summary = ""; trace.reset(UNITS[graphIndex]); message = "Recording · " + trial;
+                orientationReading = "Orientation: awaiting rotation-vector event (or unavailable).\n";
+                message += "\n" + registration;
+                worker.postDelayed(limit,60000);
+            } catch (Exception e) { failCapture(e); }
+        });
+    }
+
+    @Override public void onSensorChanged(SensorEvent event) {
+        if (capture == null) return;
+        int idx = -1;
+        for (int i=0;i<TYPES.length;i++) if (TYPES[i] == event.sensor.getType()) idx = i;
+        if (idx < 0) return;
+        float[] angles = null;
+        if (event.sensor.getType() == Sensor.TYPE_ROTATION_VECTOR) {
+            float[] matrix = new float[9]; angles = new float[3];
+            SensorManager.getRotationMatrixFromVector(matrix,event.values);
+            SensorManager.getOrientation(matrix,angles);
+        }
+        try {
+            if (capture.event(NAMES[idx],event.timestamp,SystemClock.elapsedRealtimeNanos(),event.accuracy,event.values,angles)) {
+                if (idx == graphIndex) trace.add(event.timestamp,event.values);
+                if (angles != null) orientationReading = String.format(Locale.US,
+                    "Orientation azimuth/pitch/roll: %.3f / %.3f / %.3f rad (t=%.3f s)\n",
+                    angles[0],angles[1],angles[2],(event.timestamp-capture.startNs)/1e9);
+                // Throttle formatting independently of sensor acquisition.
+                if (SystemClock.elapsedRealtime() - lastSummaryMs >= 100) {
+                    summary = capture.summary() + orientationReading; lastSummaryMs = SystemClock.elapsedRealtime();
+                }
+            }
+        } catch (IOException e) { failCapture(e); }
+    }
+    private long lastSummaryMs;
+    @Override public void onAccuracyChanged(Sensor sensor,int accuracy) { /* Accuracy is retained in each row. */ }
+
+    private void stopCapture(String reason) {
+        manager.unregisterListener(this); worker.removeCallbacks(limit);
+        if (capture != null) {
+            try {
+                summary = capture.summary() + orientationReading; capture.finish(reason);
+                File complete = new File(activeFile.getParentFile(),activeFile.getName().replace(".partial.csv",".csv"));
+                if (!activeFile.renameTo(complete)) throw new IOException("Saved data but could not finalize filename");
+                message = "Saved · " + reason + "\n" + complete.getName();
+            } catch (IOException e) { message = "Save incomplete: " + e.getMessage() + ". Partial capture remains exportable."; }
+            finally { capture = null; }
+        }
+        busy = false;
+    }
+    private void failCapture(Exception e) {
+        manager.unregisterListener(this); worker.removeCallbacks(limit);
+        if (capture != null) { try { capture.close(); } catch (IOException ignored) {} capture = null; }
+        busy = false; message = "Capture error: " + e.getMessage() + ". Any partial file is available under Export.";
+    }
+
+    private void chooseCapture() {
+        File[] files = captureDir().listFiles((d,n) -> n.endsWith(".csv"));
+        if (files == null || files.length == 0) { message = "No saved captures yet."; return; }
+        Arrays.sort(files,Comparator.comparing(File::getName).reversed());
+        String[] names = new String[files.length]; for (int i=0;i<files.length;i++) names[i]=files[i].getName();
+        new AlertDialog.Builder(this).setTitle("Choose capture (partial = interrupted)").setItems(names,(d,i) -> {
+            exportFile=files[i];
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/csv")
+                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,files[i].getName());
+            try { startActivityForResult(intent,EXPORT); }
+            catch (ActivityNotFoundException e) { message = "No document picker available. Local capture is preserved."; }
+        }).setNegativeButton("Cancel",null).show();
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if (request != EXPORT || result != RESULT_OK || data == null || data.getData() == null || exportFile == null) return;
+        Uri destination = data.getData(); File source = exportFile;
+        // Keep capture/export mutually exclusive until the background copy finishes.
+        busy = true;
+        worker.post(() -> {
+            try (InputStream in = new FileInputStream(source); OutputStream out = getContentResolver().openOutputStream(destination,"wt")) {
+                if (out == null) throw new IOException("Destination could not be opened");
+                byte[] buffer = new byte[16384]; int count;
+                while ((count=in.read(buffer)) != -1) out.write(buffer,0,count);
+                out.flush(); message = "Exported " + source.getName();
+            } catch (IOException | SecurityException e) { message = "Export failed: " + e.getMessage() + ". Original preserved; destination may be incomplete."; }
+            finally { busy = false; }
+        });
+    }
+    @Override protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b); if (exportFile != null) b.putString("export",exportFile.getName());
+    }
+    @Override protected void onResume() { super.onResume(); resumed = true; ui.post(tick); }
+    @Override protected void onPause() {
+        resumed = false; ui.removeCallbacks(tick);
+        worker.post(() -> stopCapture("screen_left_or_configuration_changed"));
+        super.onPause();
+    }
+    @Override protected void onDestroy() {
+        ui.removeCallbacks(tick);
+        worker.post(() -> { stopCapture("activity_destroyed"); thread.quitSafely(); });
+        super.onDestroy();
+    }
+}
