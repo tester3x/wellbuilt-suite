@@ -59,11 +59,16 @@ public final class MainActivity extends Activity implements SensorEventListener 
             String display = reading.title;
             if (reading != displayed) {
                 displayed = reading;
-                arcs.show(reading.pair);
+                arcs.show(reading.pair!=null && reading.pair.relative && !Double.isFinite(reading.pair.finishAngle) ? null : reading.pair);
                 angles.setVisibility(reading.pair == null ? View.GONE : View.VISIBLE);
                 if (reading.pair != null) {
                     SweepPair p = reading.pair;
-                    angles.setText(String.format(Locale.US,
+                    if (p.relative) {
+                        angles.setText(String.format(Locale.US,
+                            "Practice %+.1f°   ·   Swing %+.1f°\nHorizontal · Finish %s   ·   Path %s",
+                            p.practice.elevation,p.swing.elevation,gap(p.finishAngle),gap(p.pathAngle))
+                            + (p.uncertain() ? "\nHorizontal direction uncertain" : ""));
+                    } else angles.setText(String.format(Locale.US,
                         "Practice %+.1f°   ·   Swing %+.1f°\n3D difference %.1f°   ·   + up / − down",
                         p.practice.elevation, p.swing.elevation, p.separation)
                         + (p.swing.approximate || p.practice.approximate ? "\nApproximate · movement before cue" : ""));
@@ -150,7 +155,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             if (paired && capture!=null) worker.post(() -> stopCapture("user_stop"));
             else begin(true,true,false); });
         swing = button(body,"2   Compare swing", v -> { scroll.scrollTo(0,0); begin(true,true,true); });
-        text(body,"Take your time. Use any grip. Hold still for the long tone, then sweep gently whenever ready. Hold your finish until the double beep.",15);
+        text(body,"Take your time. Use any grip. Hold still for the long tone, then sweep gently whenever ready. Hold your finish until the double beep. Finish uses phone orientation. Path uses the shape of your sweep. Positive means counterclockwise from above.",15);
         test = button(body,"Test direction", v -> { scroll.scrollTo(0,0); begin(true); });
         text(body,"For a single direction test, wait for MOVE, make one gentle sweep, then hold still. The test saves automatically.",16);
         text(body,"Keep a firm grip in clear space. Air gestures only. Speed assumes a still start and finish. Intensity is peak linear acceleration, not impact force.",15);
@@ -202,12 +207,16 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
     private File captureDir() { return new File(getNoBackupFilesDir(),"captures"); }
 
+    private static String gap(double degrees) {
+        return Double.isFinite(degrees) ? String.format(Locale.US,"%+.1f°",degrees) : "—";
+    }
+
     private void begin(boolean guided) { begin(guided,false,false); }
     private void begin(boolean guided, boolean pair, boolean actual) {
         if (busy) return;
         int displayRotation = getWindowManager().getDefaultDisplay().getRotation();
         if (pair) {
-            if (sensors[1]==null || sensors[2]==null || sensors[3]==null) {
+            if (sensors[0]==null || sensors[1]==null || sensors[2]==null) {
                 direction = new Direction.Result("Missing motion sensors"); return;
             }
             try {
@@ -237,7 +246,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 for (int i=0;i<sensors.length;i++) {
                     boolean ok = sensors[i] != null && manager.registerListener(this,sensors[i],interval,0,worker);
                     registration.append(NAMES[i]).append("_registered=").append(ok).append('\n');
-                    if (pair && !ok && i>=1 && i<=3) throw new IOException("Missing motion sensor: "+NAMES[i]);
+                    if (pair && !ok && i<=2) throw new IOException("Missing motion sensor: "+NAMES[i]);
                     if (ok) registered++;
                 }
                 if (registered == 0) throw new IOException("No sensors could be registered");
@@ -252,7 +261,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                     + "\nrotation v3=quaternion_w (if supplied), v4=heading_accuracy_rad (if supplied)"
                     + "\nuncal v3/v4/v5=platform_bias_estimate_xyz; other absent components=empty"
                     + "\n" + capabilities + registration
-                    + (pair ? "mode=angle_step_v2\nfinish_mode=hold\nreference="+ref+"\n" : "mode=free_axis_v1\n");
+                    + (pair ? "mode=angle_step_v2\nfinish_mode=hold\nanalysis=relative_gyro_v1\nreference="+ref+"\n" : "mode=free_axis_v1\n");
                 Writer writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(activeFile),StandardCharsets.UTF_8));
                 try { capture = new Capture(writer,startNs,metadata); }
                 catch (IOException e) { writer.close(); throw e; }

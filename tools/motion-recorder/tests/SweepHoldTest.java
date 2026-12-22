@@ -19,6 +19,8 @@ public final class SweepHoldTest {
                     double s=t/1e9;
                     v[0]=s<35 || (s>=55 && s<56) || (s>=66.5 && s<67)?1:0;
                     h.gyro(t,v);
+                    c.record(h,"gyro",t,t,3,v,null);
+                    c.record(h,"accel",t,t,3,new float[]{0,9.81f,0},null);
                     c.record(h,"rotation",t,t,3,q,null);
                     v[0]=s<61?0:s<63.5?1:s<66?-1:0;
                     c.record(h,"linear",t,t,3,v,null);

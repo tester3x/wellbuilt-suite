@@ -42,7 +42,27 @@ final class SweepPair {
     final Stroke practice, swing;
     final double difference, separation;
     final double[] right;
+    final boolean relative;
+    final double finishAngle, pathAngle;
+    private static double heading(double[] v,double min) {
+        return Math.hypot(v[0],v[1])<min ? Double.NaN : Math.atan2(v[1],v[0]);
+    }
+    private static double wrap(double d) {
+        return Math.toDegrees(Math.atan2(Math.sin(d),Math.cos(d)));
+    }
+    boolean uncertain() {
+        return !Double.isFinite(finishAngle) || !Double.isFinite(pathAngle)
+            || Math.abs(wrap(Math.toRadians(finishAngle-pathAngle)))>10;
+    }
     SweepPair(Stroke p, Stroke s, double[] right) {
+        this(p,s,right,false,true);
+    }
+    SweepPair(Stroke p, Stroke s, double[] right,boolean relative,boolean aligned) {
+        this.relative=relative;
+        double delta=heading(s.velocity,0.05)-heading(p.velocity,0.05);
+        finishAngle=relative && aligned ? wrap(delta) : Double.NaN;
+        pathAngle=relative ? wrap(delta-heading(s.path[s.path.length-1],0.05)
+            +heading(p.path[p.path.length-1],0.05)) : Double.NaN;
         practice = p;
         swing = s;
         this.right = right;
@@ -117,16 +137,21 @@ final class SweepPair {
         int r=0, still=0;
         for (double[] row:linear) {
             double t=row[0];
-            if (t<cue-0.5 || t>end) continue;
-            while (r+1<rotation.size() && rotation.get(r+1)[0]<t) r++;
-            if (r+1>=rotation.size()) throw new IllegalArgumentException("Missing orientation");
-            double[] a=rotation.get(r), b=rotation.get(r+1);
-            if (a[0]>t || b[0]-a[0]>0.08 || b[0]<=a[0] ||
-                (previous!=null && (t<=last || t-last>0.08)))
-                throw new IllegalArgumentException("Sensor gap");
-            double[] acc=rotate(a,b,t,row[1],row[2],row[3]);
-            if (previous==null && right!=null) {
-                System.arraycopy(horizontal(a,b,t),0,right,0,3);
+            if (t<cue-0.5-(rotation==null?1e-9:0) || t>end) continue;
+            double[] acc;
+            if (rotation==null) {
+                acc=new double[]{row[1],row[2],row[3]};
+            } else {
+                while (r+1<rotation.size() && rotation.get(r+1)[0]<t) r++;
+                if (r+1>=rotation.size()) throw new IllegalArgumentException("Missing orientation");
+                double[] a=rotation.get(r), b=rotation.get(r+1);
+                if (a[0]>t || b[0]-a[0]>0.08 || b[0]<=a[0] ||
+                    (previous!=null && (t<=last || t-last>0.08)))
+                    throw new IllegalArgumentException("Sensor gap");
+                acc=rotate(a,b,t,row[1],row[2],row[3]);
+                if (previous==null && right!=null) {
+                    System.arraycopy(horizontal(a,b,t),0,right,0,3);
+                }
             }
             if (t<cue) { noise+=dot(acc,acc); still++; }
             else peak=Math.max(peak,norm(acc));
@@ -175,6 +200,12 @@ final class SweepPair {
         List<double[]> linear=new ArrayList<>(), rotations=new ArrayList<>();
         String reference="";
         double cue, end;
+        List<double[]> gyro=new ArrayList<>(), accel=new ArrayList<>();
+        double[][] frame;
+        Stroke relativeStroke(double yaw,String name) {
+            List<double[]> rows=FinishFrame.reconstruct(linear,gyro,frame,yaw,cue-0.5-1e-9,end);
+            return measure(rows,null,cue,end,null,name);
+        }
     }
     private static Samples load(File file, boolean legacy) throws IOException {
         Samples data=new Samples();
@@ -194,7 +225,10 @@ final class SweepPair {
                 if (line.startsWith("# endpoint_ns=")) data.end=Long.parseLong(line.substring("# endpoint_ns=".length()))/1e9;
                 if (line.startsWith("# hold_confirmed_ns=")) confirmed=Long.parseLong(line.substring("# hold_confirmed_ns=".length()))/1e9;
                 boolean rot=line.startsWith("rotation,");
-                if (!rot && !line.startsWith("linear,")) continue;
+                if (hold && rot) continue;
+                boolean gyro=hold && line.startsWith("gyro,");
+                boolean accel=hold && line.startsWith("accel,");
+                if (!rot && !gyro && !accel && !line.startsWith("linear,")) continue;
                 String[] f=line.split(",",-1);
                 if (f.length!=14) throw new IllegalArgumentException("Invalid sample");
                 double[] row=new double[rot?5:4];
@@ -203,7 +237,7 @@ final class SweepPair {
                     row[i]=Double.parseDouble(f[4+i]);
                     if (!Double.isFinite(row[i])) throw new IllegalArgumentException("Invalid sample");
                 }
-                (rot?data.rotations:data.linear).add(row);
+                (rot?data.rotations:gyro?data.gyro:accel?data.accel:data.linear).add(row);
             }
         } catch (NumberFormatException e) { throw new IllegalArgumentException("Missing sensor data"); }
         if (!finished || !last.equals("# complete=true"))
@@ -211,6 +245,7 @@ final class SweepPair {
         if (hold && !legacy) {
             if (!(data.cue>0 && start>=data.cue && data.end>start && confirmed-data.end>=0.89))
                 throw new IllegalArgumentException("Missing finish hold");
+            data.frame=FinishFrame.axes(data.accel,data.end,confirmed);
             data.cue=Math.max(data.cue,start-0.15);
             return data;
         }
@@ -232,7 +267,7 @@ final class SweepPair {
         Samples current=load(file,false);
         double[] right=new double[3];
         if (current.reference.isEmpty()) {
-            Stroke p=measure(current,right,"practice");
+            Stroke p=current.frame==null ? measure(current,right,"practice") : current.relativeStroke(0,"practice");
             return new Direction.Result(p);
         }
         if (!current.reference.matches("motion-[0-9]{8}-[0-9]{6}-[a-f0-9-]{36}[.]csv"))
@@ -241,6 +276,15 @@ final class SweepPair {
         if (!ref.isFile()) throw new IllegalArgumentException("Practice missing");
         Samples base=load(ref,false);
         if (!base.reference.isEmpty()) throw new IllegalArgumentException("Invalid practice");
+        if (current.frame!=null || base.frame!=null) {
+            if (base.frame==null || current.frame==null)
+                throw new IllegalArgumentException("Record a new practice");
+            double yaw=FinishFrame.yaw(base.frame,current.frame);
+            boolean aligned=Double.isFinite(yaw);
+            Stroke p=base.relativeStroke(0,"practice");
+            Stroke s=current.relativeStroke(aligned?yaw:0,"swing");
+            return new Direction.Result(new SweepPair(p,s,new double[]{1,0,0},true,aligned));
+        }
         Stroke p=measure(base,right,"practice");
         Stroke s=measure(current,null,"swing");
         return new Direction.Result(new SweepPair(p,s,right));
