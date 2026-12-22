@@ -34,13 +34,20 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private volatile String message = "Ready. Start a capture to see live motion.", summary = "";
     private String capabilities;
     private TextView state, readings;
-    private Button start, stop, exports, test, replay, compare;
+    private Button start, stop, exports, test, replay, compare, swing;
     private TextView angles;
     private ArcView arcs;
     private volatile boolean paired;
     private ToneGenerator tones;
-    private int lastSecond = -1;
-    private final Runnable pairStop = () -> stopCapture("angle_pair");
+    private volatile long cueNs;
+    private volatile boolean finalStep;
+    private volatile String reference="";
+    private SweepPair.Ready ready;
+    private SweepPair.Onset onset;
+    private volatile long detectedNs;
+    private final Runnable noSweep = () -> stopCapture("no_sweep");
+    private final Runnable settleTimeout = () -> stopCapture("not_settled");
+    private final Runnable pairStop = () -> stopCapture("angle_step");
     private TextView result;
     private volatile Direction.Result direction = new Direction.Result("Ready");
     private Direction.Result displayed;
@@ -65,7 +72,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
                     SweepPair p = reading.pair;
                     angles.setText(String.format(Locale.US,
                         "Practice %+.1f°   ·   Swing %+.1f°\n3D difference %.1f°   ·   + up / − down",
-                        p.practice.elevation, p.swing.elevation, p.separation));
+                        p.practice.elevation, p.swing.elevation, p.separation)
+                        + (p.swing.approximate || p.practice.approximate ? "\nApproximate · movement before cue" : ""));
                 }
                 speed.setText(metric("Est. peak speed", reading.speed, "m/s"));
                 intensity.setText(metric("Intensity", reading.intensity, "m/s²"));
@@ -75,11 +83,17 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 long remaining = Direction.LEAD_MS - elapsed;
                 display = remaining > 0 ? "Hold still · " + ((remaining+999)/1000)
                     : elapsed < Direction.LEAD_MS+2000 ? "MOVE" : "Hold still";
-                if (paired) display = pairPrompt((int)(elapsed/1000));
+                if (paired) {
+                    long cue=cueNs;
+                    if (cue==0) display=elapsed<2500 ? (finalStep?"Change grip":"Get set") : "Hold still for tone";
+                    else display=detectedNs==0 || elapsed-detectedNs/1000000<1800 ?
+                        (finalStep?"SWING":"PRACTICE") : "Hold still";
+                }
             }
             if (!display.contentEquals(result.getText())) result.setText(display);
             test.setEnabled(!busy); replay.setEnabled(!busy);
             compare.setEnabled(!busy);
+            swing.setEnabled(!busy && !reference.isEmpty());
             start.setEnabled(!busy); stop.setEnabled(capture != null); exports.setEnabled(!busy);
             rate.setEnabled(!busy); label.setEnabled(!busy);
             if (!busy) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -132,8 +146,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
         intensity = metricView(metrics);
         arcs = new ArcView(this);
         body.addView(arcs,new LinearLayout.LayoutParams(-1,(int)(240*getResources().getDisplayMetrics().density)));
-        compare = button(body,"Compare practice + swing", v -> { scroll.scrollTo(0,0); begin(true,true); });
-        text(body,"Media sound on. First high beep: practice upright. Low tone: change grip and settle. Next high beep: repeat. One gentle air sweep each, then hold still.",15);
+        reference=getPreferences(MODE_PRIVATE).getString("practice","");
+        compare = button(body,"1   Practice in portrait", v -> { scroll.scrollTo(0,0); begin(true,true,false); });
+        swing = button(body,"2   Swing with any grip", v -> { scroll.scrollTo(0,0); begin(true,true,true); });
+        text(body,"Take your time between steps. Each time, get set and hold still until the long tone. Make one gentle air sweep, then hold until the double beep. Repeat either step anytime.",15);
         test = button(body,"Test direction", v -> { scroll.scrollTo(0,0); begin(true); });
         text(body,"Hold upright, screen facing you. Wait for MOVE, make one gentle sweep, then hold still. The test saves automatically.",16);
         text(body,"Keep a firm grip in clear space. Air gestures only. Speed assumes a still start and finish. Intensity is peak linear acceleration, not impact force.",15);
@@ -185,30 +201,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
     private File captureDir() { return new File(getNoBackupFilesDir(),"captures"); }
 
-    private String pairPrompt(int s) {
-        if (s != lastSecond && tones != null) {
-            lastSecond = s;
-            if (s == SweepPair.PRACTICE || s == SweepPair.SWING)
-                tones.startTone(ToneGenerator.TONE_DTMF_D,320);
-            else if (s == SweepPair.CHANGE)
-                tones.startTone(ToneGenerator.TONE_DTMF_1,600);
-            else if (s == 2 || s == 3 || s == 12 || s == 13)
-                tones.startTone(ToneGenerator.TONE_PROP_BEEP,90);
-        }
-        if (s < 4) return "Practice in " + (4-s);
-        if (s < 6) return "PRACTICE";
-        if (s < 8) return "Hold still";
-        if (s < 12) return "Change grip";
-        if (s < 14) return "Settle · " + (14-s);
-        if (s < 16) return "SWING";
-        return "Hold still";
-    }
-
-    private void begin(boolean guided) { begin(guided,false); }
-    private void begin(boolean guided, boolean pair) {
+    private void begin(boolean guided) { begin(guided,false,false); }
+    private void begin(boolean guided, boolean pair, boolean actual) {
         if (busy) return;
         int displayRotation = getWindowManager().getDefaultDisplay().getRotation();
-        if (guided && displayRotation != Surface.ROTATION_0) {
+        if (guided && !actual && displayRotation != Surface.ROTATION_0) {
             direction = new Direction.Result("Use upright portrait"); return;
         }
         if (pair) {
@@ -220,9 +217,13 @@ public final class MainActivity extends Activity implements SensorEventListener 
             } catch (RuntimeException e) {
                 direction=new Direction.Result("Audio unavailable"); return;
             }
-            lastSecond=-1;
+            if (actual && reference.isEmpty()) return;
         }
         paired=pair;
+        finalStep=actual;
+        cueNs=0;
+        detectedNs=0;
+        String ref=actual?reference:"";
         direction = new Direction.Result(guided ? "Get ready" : "Recording");
         busy = true; start.setEnabled(false); exports.setEnabled(false);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -254,7 +255,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                     + "\nrotation v3=quaternion_w (if supplied), v4=heading_accuracy_rad (if supplied)"
                     + "\nuncal v3/v4/v5=platform_bias_estimate_xyz; other absent components=empty"
                     + "\n" + capabilities + registration
-                    + (pair ? "mode=angle_pair_v1\n" : "");
+                    + (pair ? "mode=angle_step_v2\nreference="+ref+"\n" : "");
                 Writer writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(activeFile),StandardCharsets.UTF_8));
                 try { capture = new Capture(writer,startNs,metadata); }
                 catch (IOException e) { writer.close(); throw e; }
@@ -263,7 +264,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 message += "\n" + registration;
                 if (guided) {
                     guidedStart = startNs;
-                    if (pair) worker.postDelayed(pairStop,SweepPair.END*1000L);
+                    if (pair) {
+                        ready=new SweepPair.Ready();
+                        worker.postDelayed(settleTimeout,30000);
+                    }
                     else worker.postDelayed(guidedStop,Direction.TEST_MS);
                 } else worker.postDelayed(limit,60000);
             } catch (Exception e) { failCapture(e); }
@@ -283,6 +287,22 @@ public final class MainActivity extends Activity implements SensorEventListener 
         }
         try {
             if (capture.event(NAMES[idx],event.timestamp,SystemClock.elapsedRealtimeNanos(),event.accuracy,event.values,angles)) {
+                if (paired && idx==2 && cueNs==0 && resumed) {
+                    double elapsed=(event.timestamp-capture.startNs)/1e9;
+                    if (elapsed>=(finalStep?5:3) && ready.add(elapsed,event.values)) {
+                        worker.removeCallbacks(settleTimeout);
+                        cueNs=SystemClock.elapsedRealtimeNanos()-capture.startNs;
+                        tones.startTone(ToneGenerator.TONE_DTMF_D,500);
+                        onset=new SweepPair.Onset();
+                        worker.postDelayed(noSweep,20000);
+                    }
+                }
+                if (paired && idx==2 && cueNs>0 && detectedNs==0 && event.timestamp-capture.startNs>=cueNs
+                        && onset.add((event.timestamp-capture.startNs)/1e9,event.values[0],event.values[1],event.values[2])) {
+                    detectedNs=event.timestamp-capture.startNs;
+                    worker.removeCallbacks(noSweep);
+                    worker.postDelayed(pairStop,3700);
+                }
                 if (idx == graphIndex) trace.add(event.timestamp,event.values);
                 if (angles != null) orientationReading = String.format(Locale.US,
                     "Orientation azimuth/pitch/roll: %.3f / %.3f / %.3f rad (t=%.3f s)\n",
@@ -298,18 +318,25 @@ public final class MainActivity extends Activity implements SensorEventListener 
     @Override public void onAccuracyChanged(Sensor sensor,int accuracy) { /* Accuracy is retained in each row. */ }
 
     private void stopCapture(String reason) {
-        worker.removeCallbacks(pairStop);
+        worker.removeCallbacks(noSweep);
+        worker.removeCallbacks(pairStop); worker.removeCallbacks(settleTimeout);
         manager.unregisterListener(this); worker.removeCallbacks(limit);
         worker.removeCallbacks(guidedStop);
         guidedStart = 0;
         if (capture != null) {
             try {
-                summary = capture.summary() + orientationReading; capture.finish(reason);
+                summary = capture.summary() + orientationReading; capture.finish(reason,cueNs);
                 File complete = new File(activeFile.getParentFile(),activeFile.getName().replace(".partial.csv",".csv"));
                 if (!activeFile.renameTo(complete)) throw new IOException("Saved data but could not finalize filename");
                 message = "Saved · " + reason + "\n" + complete.getName();
-                showDirection(complete);
-                if ("angle_pair".equals(reason)) ui.post(() -> {
+                if ("not_settled".equals(reason)) direction=new Direction.Result("Hold still and retry");
+                else if ("no_sweep".equals(reason)) direction=new Direction.Result("No clear sweep");
+                else showDirection(complete);
+                if (direction.practice) {
+                    reference=complete.getName();
+                    getPreferences(MODE_PRIVATE).edit().putString("practice",reference).apply();
+                }
+                if ("angle_step".equals(reason)) ui.post(() -> {
                     if (resumed && tones!=null) tones.startTone(ToneGenerator.TONE_PROP_ACK,350);
                 });
             } catch (IOException e) { direction = new Direction.Result("Save incomplete"); message = "Save incomplete: " + e.getMessage() + ". Partial capture remains exportable."; }
@@ -318,7 +345,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
         busy = false;
     }
     private void failCapture(Exception e) {
-        worker.removeCallbacks(pairStop);
+        worker.removeCallbacks(noSweep);
+        worker.removeCallbacks(pairStop); worker.removeCallbacks(settleTimeout);
         worker.removeCallbacks(guidedStop); guidedStart = 0; direction = new Direction.Result("Capture error");
         manager.unregisterListener(this); worker.removeCallbacks(limit);
         if (capture != null) { try { capture.close(); } catch (IOException ignored) {} capture = null; }
@@ -382,9 +410,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
         super.onPause();
     }
     @Override protected void onDestroy() {
-        if (tones != null) tones.release();
+
         ui.removeCallbacks(tick);
-        worker.post(() -> { stopCapture("activity_destroyed"); thread.quitSafely(); });
+        worker.post(() -> { stopCapture("activity_destroyed"); if (tones!=null) tones.release(); thread.quitSafely(); });
         super.onDestroy();
     }
 }

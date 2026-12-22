@@ -14,7 +14,16 @@ final class Direction {
         final String title;
         final double speed, intensity;
         final SweepPair pair;
+        final boolean practice;
+        Result(SweepPair.Stroke p) {
+            title=String.format(Locale.US,"Practice %+.1f°",p.elevation);
+            practice=true;
+            pair=null;
+            speed=p.speed;
+            intensity=p.intensity;
+        }
         Result(SweepPair pair) {
+            practice=false;
             this.pair = pair;
             double d = pair.difference;
             title = Math.abs(d)<0.5 ? "Same elevation" :
@@ -26,6 +35,7 @@ final class Direction {
         Result(String title, double speed, double intensity) {
             this.title = title;
             this.pair = null;
+            practice=false;
             this.speed = speed;
             this.intensity = intensity;
         }
@@ -40,6 +50,10 @@ final class Direction {
             String line;
             while ((line = reader.readLine()) != null) {
                 last = line;
+                if (line.equals(SweepPair.STEP)) {
+                    try { return SweepPair.step(file); }
+                    catch (IllegalArgumentException e) { return new Result(e.getMessage()); }
+                }
                 if (line.equals(SweepPair.MARK)) {
                     try { return new Result(SweepPair.read(file)); }
                     catch (IllegalArgumentException e) { return new Result(e.getMessage()); }

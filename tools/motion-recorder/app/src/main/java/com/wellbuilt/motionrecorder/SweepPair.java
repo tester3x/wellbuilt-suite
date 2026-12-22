@@ -7,13 +7,46 @@ import java.util.*;
 /** Compare the direction of peak velocity in a common gravity-aligned frame. */
 final class SweepPair {
     static final String MARK = "# mode=angle_pair_v1";
+    static final String STEP = "# mode=angle_step_v2";
+    // Wait for a short burst, then leave time to finish and return to rest.
+    static final class Onset {
+        private double first=-1, energy, x,y,z;
+        private int count;
+        boolean add(double t,double ax,double ay,double az) {
+            if (first<0) first=t;
+            count++;
+            energy+=ax*ax+ay*ay+az*az;
+            x+=ax; y+=ay; z+=az;
+            if (t-first<0.24) return false;
+            boolean moved=energy/count>0.32*0.32 || Math.sqrt(x*x+y*y+z*z)/count>0.15;
+            first=-1; count=0; energy=x=y=z=0;
+            return moved;
+        }
+    }
+    static final class Ready {
+        private double since=-1, last=-1, energy;
+        private int count;
+        boolean add(double t, float[] v) {
+            if (t<2.5) return false;
+            if (since<0 || t-last>0.08 || t<=last) { since=t; count=0; energy=0; }
+            last=t;
+            count++;
+            energy+=v[0]*v[0]+v[1]*v[1]+v[2]*v[2];
+            if (t-since<0.6) return false;
+            if (energy/count<0.45*0.45) return true;
+            since=-1;
+            return false;
+        }
+    }
     static final int PRACTICE = 4, CHANGE = 8, SWING = 14, END = 18;
 
     static final class Stroke {
         final double[][] path;
         final double[] velocity;
         final double speed, intensity, elevation;
-        Stroke(double[][] path, double[] v, double peak) {
+        final boolean approximate;
+        Stroke(double[][] path, double[] v, double peak, boolean approximate) {
+            this.approximate=approximate;
             this.path = path;
             velocity = v;
             speed = norm(v);
@@ -94,7 +127,17 @@ final class SweepPair {
         if (still<3 || times.get(0)>cue-0.4 || last<cue+3.4)
             throw new IllegalArgumentException(name+" incomplete");
         double rms=Math.sqrt(noise/still);
-        if (rms>0.65) throw new IllegalArgumentException("Settle before "+name);
+        boolean approximate=rms>0.65;
+        if (approximate && peak<4*rms) throw new IllegalArgumentException("Settle before "+name);
+        // Legacy fixed-clock trials can include setup movement immediately before the cue.
+        // For a distinct later burst, start integration at the cue, ignoring prior handling.
+        if (approximate) {
+            int first=still-1;
+            double[] initial=velocities.get(first).clone();
+            times=times.subList(first,times.size());
+            velocities=velocities.subList(first,velocities.size());
+            for (double[] v:velocities) for (int k=0;k<3;k++) v[k]-=initial[k];
+        }
         int n=times.size();
         double[][] path=new double[n][3];
         double[] residual=velocities.get(n-1).clone();
@@ -111,11 +154,16 @@ final class SweepPair {
         }
         if (norm(best)<Math.max(0.045,0.28*rms) || peak<0.15)
             throw new IllegalArgumentException("No clear "+name);
-        return new Stroke(path,best,peak);
+        return new Stroke(path,best,peak,approximate);
     }
 
-    static SweepPair read(File file) throws IOException {
+    private static final class Samples {
         List<double[]> linear=new ArrayList<>(), rotations=new ArrayList<>();
+        String reference="";
+        double cue;
+    }
+    private static Samples load(File file, boolean legacy) throws IOException {
+        Samples data=new Samples();
         String last="";
         boolean finished=false;
         try (BufferedReader in=new BufferedReader(new InputStreamReader(
@@ -123,7 +171,9 @@ final class SweepPair {
             String line;
             while ((line=in.readLine())!=null) {
                 last=line;
-                if (line.equals("# stop_reason=angle_pair")) finished=true;
+                if (line.equals(legacy?"# stop_reason=angle_pair":"# stop_reason=angle_step")) finished=true;
+                if (line.startsWith("# reference=")) data.reference=line.substring("# reference=".length());
+                if (line.startsWith("# cue_ns=")) data.cue=Long.parseLong(line.substring("# cue_ns=".length()))/1e9;
                 boolean rot=line.startsWith("rotation,");
                 if (!rot && !line.startsWith("linear,")) continue;
                 String[] f=line.split(",",-1);
@@ -134,14 +184,46 @@ final class SweepPair {
                     row[i]=Double.parseDouble(f[4+i]);
                     if (!Double.isFinite(row[i])) throw new IllegalArgumentException("Invalid sample");
                 }
-                (rot?rotations:linear).add(row);
+                (rot?data.rotations:data.linear).add(row);
             }
         } catch (NumberFormatException e) { throw new IllegalArgumentException("Missing sensor data"); }
         if (!finished || !last.equals("# complete=true"))
-            throw new IllegalArgumentException("Pair interrupted");
+            throw new IllegalArgumentException(legacy?"Pair interrupted":"Step interrupted");
+        if (!legacy && !(data.cue>=2.5 && data.cue<=30)) throw new IllegalArgumentException("No start cue");
+        if (!legacy) {
+            Onset detector=new Onset();
+            for (double[] row:data.linear) {
+                if (row[0]>=data.cue && detector.add(row[0],row[1],row[2],row[3])) {
+                    data.cue=Math.max(data.cue,row[0]-0.5);
+                    return data;
+                }
+            }
+            throw new IllegalArgumentException("No clear sweep");
+        }
+        return data;
+    }
+    static Direction.Result step(File file) throws IOException {
+        Samples current=load(file,false);
         double[] right=new double[3];
-        Stroke p=measure(linear,rotations,PRACTICE,right,"practice");
-        Stroke s=measure(linear,rotations,SWING,null,"swing");
+        if (current.reference.isEmpty()) {
+            Stroke p=measure(current.linear,current.rotations,current.cue,right,"practice");
+            return new Direction.Result(p);
+        }
+        if (!current.reference.matches("motion-[0-9]{8}-[0-9]{6}-[a-f0-9-]{36}[.]csv"))
+            throw new IllegalArgumentException("Invalid reference");
+        File ref=new File(file.getParentFile(),current.reference);
+        if (!ref.isFile()) throw new IllegalArgumentException("Practice missing");
+        Samples base=load(ref,false);
+        if (!base.reference.isEmpty()) throw new IllegalArgumentException("Invalid practice");
+        Stroke p=measure(base.linear,base.rotations,base.cue,right,"practice");
+        Stroke s=measure(current.linear,current.rotations,current.cue,null,"swing");
+        return new Direction.Result(new SweepPair(p,s,right));
+    }
+    static SweepPair read(File file) throws IOException {
+        Samples data=load(file,true);
+        double[] right=new double[3];
+        Stroke p=measure(data.linear,data.rotations,PRACTICE,right,"practice");
+        Stroke s=measure(data.linear,data.rotations,SWING,null,"swing");
         return new SweepPair(p,s,right);
     }
 }

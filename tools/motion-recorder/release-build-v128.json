@@ -1,0 +1,20 @@
+{
+  "dateLocal": "2026-12-22",
+  "checkout": "C:/dev/TicketTimeExpo/tmp/suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "package": "com.wellbuilt.motionrecorder",
+  "versionCode": 128,
+  "versionName": "0.4",
+  "sourceCommit": "92959c8367524ae0720f5d91630f0fb6ce07491b",
+  "reservation": "android-release-v128",
+  "reservationTagObject": "f79809652953227af3eff51b2d873a1bdad29da2",
+  "reconciliation": "Fetched all origin branches and tags. v127 installed, highest local APK and reservation 127. No known store/cloud build. No remote-only recorder delta, desktop integration 1330f8a unrelated. Unpushed work unseen. Clean pushed registered source, tag verified.",
+  "buildMethod": "Local JDK 21 Android SDK 36 Gradle 8.14.3 wrapper --offline :app:assembleDebug :app:lintDebug",
+  "artifact": "tools/motion-recorder/test-output/motion-recorder-v128.apk",
+  "apkSha256": "f7a234914a385321a44cc677133320f86f6a57db89a5fb39b5018acacd302c61",
+  "signingCertificateSha256": "fcbe5de33e950d8722e7ceac7955206696c22a3fbc45a1fcdcd81b093cdf3775",
+  "checks": "27 capture, 29 direction, 25 measurement, 144 paired numeric plus still, gap and interruption, 7 Python. Previous 58 files replayed. Lint 0 errors 2 warnings. Verified existing debug signer, alignment and package.",
+  "device": "S24 Ultra user 0 readback v128 installed base SHA256 matches. Verified cue screens, rotation 90 and portrait return, auto-save. Fixed schedule rejected two real pairs due to motion before second cue. Needs workflow revision."
+}

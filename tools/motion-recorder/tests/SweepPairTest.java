@@ -43,7 +43,35 @@ public final class SweepPairTest {
             return Direction.read(file);
         } finally { if (!file.delete()) throw new IOException("Cannot remove test fixture"); }
     }
+    private static void separateSteps() throws Exception {
+        File root=new File("test-output");
+        File practice=new File(root,"motion-20261222-000000-"+UUID.randomUUID()+".csv");
+        File swing=File.createTempFile("compare-",".csv",root);
+        try {
+            for (File file:new File[]{practice,swing}) {
+                if (file==practice && !file.createNewFile()) throw new IOException("Collision");
+                String meta="mode=angle_step_v2\nreference="+(file==practice?"":practice.getName());
+                try (Capture c=new Capture(new OutputStreamWriter(new FileOutputStream(file),StandardCharsets.UTF_8),0,meta)) {
+                    for (int i=0;i<1800;i++) {
+                        double t=i/100.;
+                        sample(c,t,true,35,120,false);
+                        sample(c,t+0.002,false,35,120,false);
+                    }
+                    c.finish("angle_step",file==practice?3500000000L:12700000000L);
+                }
+            }
+            if (!Direction.read(practice).practice) throw new AssertionError("Practice missing");
+            near(Direction.read(swing).pair.difference,20);
+            SweepPair.Onset detector=new SweepPair.Onset();
+            for (int i=0;i<1500;i++) if (detector.add(i/100.,0,0,0))
+                throw new AssertionError("Triggered during wait");
+            boolean moved=false;
+            for (int i=1500;i<1550;i++) moved |= detector.add(i/100.,0.5,0,0);
+            if (!moved) throw new AssertionError("Late sweep missed");
+        } finally { practice.delete(); swing.delete(); }
+    }
     public static void main(String[] args) throws Exception {
+        separateSteps();
         for (int rate:new int[]{50,100,200}) for (double grip:new double[]{0,90,165}) {
             for (double angle:new double[]{15,-10,35,165}) {
                 Direction.Result r=fixture(rate,angle,grip,false,false,"angle_pair");

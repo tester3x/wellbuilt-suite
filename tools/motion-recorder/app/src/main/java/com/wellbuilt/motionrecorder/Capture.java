@@ -48,8 +48,12 @@ public final class Capture implements Closeable {
     }
 
     public synchronized void finish(String reason) throws IOException {
+        finish(reason,0);
+    }
+    public synchronized void finish(String reason, long cueNs) throws IOException {
         if (closed) return;
         try {
+            if (cueNs>0) out.write("# cue_ns=" + cueNs + "\n");
             out.write("# stop_reason=" + reason.replace('\n', ' ').replace('\r', ' ') + "\n");
             for (String line : summary().split("\n")) out.write("# " + line + "\n");
             out.write("# complete=true\n");
