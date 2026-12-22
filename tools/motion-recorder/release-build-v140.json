@@ -1,0 +1,20 @@
+{
+  "dateLocal": "2026-12-22",
+  "checkout": "C:/dev/TicketTimeExpo/tmp/suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "package": "com.wellbuilt.motionrecorder",
+  "versionCode": 140,
+  "versionName": "1.6",
+  "sourceCommit": "972a4f36fa52ce047299b984190a0a7d8fcb7377",
+  "reservation": "android-release-v140",
+  "reservationTagObject": "f50b8c0704696a329e619e8c3569c8570742f5e5",
+  "reconciliation": "Installed v139 ancestor. No known store/cloud version. Fresh origin branches and tags, no remote-only recorder changes. Unpushed work unseen. Clean pushed registered source and remote annotated reservation verified. Changes limited to tools/motion-recorder.",
+  "buildMethod": "Local JDK 21 Android SDK 36 Gradle 8.14.3 wrapper --offline :app:assembleDebug :app:lintDebug",
+  "artifact": "tools/motion-recorder/test-output/motion-recorder-v140.apk",
+  "apkSha256": "9059f8e4a6431245ebe04a444f2d80892cdc80e62fd10cb636b2513b4c258dbb",
+  "signingCertificateSha256": "fcbe5de33e950d8722e7ceac7955206696c22a3fbc45a1fcdcd81b093cdf3775",
+  "checks": "27 capture, 29 direction, 25 measurement, 149 numeric checks, holds, reverse gyro, rotation, disagreement, gap, replay, hand, power, 7 Python tests. Front calibration tests at 50/100/200 Hz on both sides with 0.30, 0.72 and 1.20 m synthetic draws, delayed return, short/past and vertical offsets, live trace and saved replay. First finish, baseline transfer, 10 cm short and 5 cm high carried through a longer draw and corrected comparison on both hands. Both hands, rolling fit, outlier, horizontal/vertical/depth bias, reset, frozen comparison with known deliberate misses, replay. Offline replay of prior S24 set. Last four along/up cm (-7.8,0.9), (-13.5,-3.9), (-5.1,-2.7), (0.3,-3.6). No external position reference. Lint 0 errors, 8 warnings (Gradle, backup hint, two orientation, four localization). Verified single existing debug signer, alignment and package.",
+  "device": "S24 Ultra user 0 v140 installed APK SHA256 matches. All 115 prior filenames retained. Verified foreground Ready and instructions for three calibration returns. Human trials pending. Repeated real misses can shift the fit. Fold untouched."
+}
