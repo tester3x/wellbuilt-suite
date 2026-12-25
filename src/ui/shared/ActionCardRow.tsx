@@ -23,6 +23,10 @@ import ShiftEndModal from './ShiftEndModal';
 import ShiftArrivalModal from './ShiftArrivalModal';
 import ShiftUnavailableModal from './ShiftUnavailableModal';
 import EnRouteYardCard from './EnRouteYardCard';
+import { companyMode, getWorkStatus } from '@/core/services/etcStart/workStatusClient';
+import { mayShowEnd, type HosClock } from '@/core/services/etcStart/workStatus';
+import { createShiftAuthorityClient } from '@/core/services/workPeriodAuthority/shiftAuthorityClient';
+import { getCurrentShiftId } from '@/core/services/shiftTracking';
 import { subscribeEtcNotice } from '@/core/services/etcStart/etcNoticeStore';
 import { runReturnTap, createReturnTapLatch, type ReturnStartResult } from '@/core/services/returnStart';
 import { jsaRecoveryLabel, type BlockedJsaClose } from '@/core/services/shiftJsaClose';
@@ -512,6 +516,59 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
         />
   );
 
+  const [clock, setClock] = useState<HosClock>('unknown');
+  const [handoffError, setHandoffError] = useState(false);
+  const endPress = useRef(handleShiftPress);
+  endPress.current = handleShiftPress;
+  const authorityKind = shiftAuthorityUi.kind;
+  const workPeriod = shiftAuthorityUi.kind === 'open' ? shiftAuthorityUi.periodId : '';
+  useEffect(() => {
+    const company = user?.companyId;
+    const driver = user?.driverId;
+    setClock('unknown');
+    setHandoffError(false);
+    if (!company || !driver || viewerShiftDisabled || !['open','none','legacy'].includes(authorityKind)) return;
+    let cancelled = false, busy = false;
+    let mode: Awaited<ReturnType<typeof companyMode>> | undefined;
+    const refresh = async (force=false) => {
+      if (busy || cancelled || AppState.currentState !== 'active') return;
+      busy = true;
+      try {
+        const period = workPeriod || (active ? await getCurrentShiftId() : '') || '';
+        if (active && !period) return;
+        if (force || !mode) mode = await companyMode(company,driver);
+        if (cancelled) return;
+        const result = await getWorkStatus(company,driver,period,mode);
+        if (cancelled) return;
+        setClock(result.hos);
+        if (!result.requested || !active || mode === 'independent') return;
+        setHandoffError(true);
+        const confirmed = await createShiftAuthorityClient().resolve();
+        if (cancelled || !mayShowEnd(result.requested,period,confirmed) || AppState.currentState !== 'active') return;
+        const ack = await getWorkStatus(company,driver,period,mode,true);
+        if (cancelled || !ack.requested || AppState.currentState !== 'active') return;
+        setHandoffError(false);
+        endPress.current();
+      } catch { if (!cancelled) setClock('unknown'); }
+      finally { busy = false; }
+    };
+    void refresh(true);
+    const timer = setInterval(() => { void refresh(); }, 10000);
+    const resume = AppState.addEventListener('change',state => { if (state === 'active') void refresh(true); });
+    return () => { cancelled = true; clearInterval(timer); resume.remove(); };
+  }, [user?.companyId,user?.driverId,active,authorityKind,workPeriod,viewerShiftDisabled]);
+  const workLabel = authorityKind === 'checking' ? 'Checking…' : authorityKind === 'unavailable'
+    ? 'Unavailable' : active || workPeriod ? (returning ? 'Returning' : 'On shift') : 'Off shift';
+  const statusRow = !viewerShiftDisabled && <View>
+    <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',paddingHorizontal:4,marginTop:8}}>
+      <Text style={{color:colors.text.primary,fontWeight:'600'}}>Suite · {workLabel}</Text>
+      <Text style={{color:colors.text.primary,fontWeight:'600'}}>ETC HOS · {clock === 'off' ? 'Stopped' : clock === 'running' ? 'Running' : 'Unavailable'}</Text>
+    </View>
+    {handoffError && <Text style={s.etcNotice}>Checking your shift. If it stays open, use the shift card to finish in Suite.</Text>}
+    {etcNotice && (clock === 'unknown' || !etcNotice.startsWith('ETC hours of service:')) ?
+      <Text style={s.etcNotice}>{etcNotice}</Text> : null}
+  </View>;
+
   // When returning to yard, show full-width en route card instead of 3-card row
   if (returning && !viewerShiftDisabled) {
     return (
@@ -522,7 +579,7 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
           arrivalDisabled={preTripMissing}
         />
         {preTripRecovery}
-      {etcNotice ? <Text style={s.etcNotice}>{etcNotice}</Text> : null}
+      {statusRow}
 
         {arrivalModal}
       </View>
@@ -572,7 +629,7 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
       {preTripMissing && !preTripChecking && !completedArrivalRecovery && !returning && shiftAuthorityUi.kind === 'open' && <Pressable accessibilityRole="button" onPress={() => router.push('/cancel-unstarted-shift' as never)} style={{padding:14}}>
         <Text style={{color:colors.text.muted,textAlign:'center'}}>Cancel unstarted shift</Text>
       </Pressable>}
-      {etcNotice ? <Text style={s.etcNotice}>{etcNotice}</Text> : null}
+      {statusRow}
 
       {/* JSA Required banner + JsaChoiceModal both removed (4/24/2026).
           The per-job-close JSA gate in WB T owns the prompt; shift-start

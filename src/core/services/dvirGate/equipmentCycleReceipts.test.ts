@@ -35,7 +35,7 @@ test('production verifier uses only the canonical owner and current server phase
  const calls:any[]=[];const exports:any={};
  runInNewContext(ts.transpileModule(readFileSync('src/core/services/dvirGate/currentEquipmentReceipt.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{
   exports,require:(id:string)=>id==='firebase/functions'?{getFunctions:()=>({}),httpsCallable:(_f:unknown,name:string)=>async(payload:unknown)=>{calls.push({name,payload});return {data:{protocolVersion:1,driverId:'fixture-driver',companyId:'fixture-company',shiftId:old.shiftId,postTrip:post}};}}:
-   id==='../firebaseAuthBoundary'?{getOwnedVerifiedIdentity:async()=>owner}:{getFirebaseApp:()=>({}),FIREBASE_REGION:'us-central1'},
+   id==='../firebaseAuthBoundary'?{getOwnedVerifiedIdentity:async()=>owner}:{getAuditAwareFunctions:()=>({}),getFirebaseApp:()=>({}),FIREBASE_REGION:'us-central1'},
  });
  assert.equal(await exports.isCurrentEquipmentReceipt(old),false);
  post={inspectionId:old.inspectionId,completedAt:old.completedAt};assert.equal(await exports.isCurrentEquipmentReceipt(old),true);
