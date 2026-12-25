@@ -1,0 +1,21 @@
+{
+  "sourceCommit": "eb0ac1481109dce1e9934bacc08203ec5b93124e",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "checkout": "C:\\dev\\TicketTimeExpo\\tmp\\suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "reservation": "android-release-v141",
+  "reservationTagObject": "3b5b5cb16ac2fe330b173709c774731b2ec8cadd",
+  "profile": "preview",
+  "buildMethod": "local Android SDK/Gradle in registered home",
+  "sourceCopy": false,
+  "cloudBuild": false,
+  "package": "com.wellbuilt.suite",
+  "versionCode": 141,
+  "signingSha256": "a7d1b6fb35c848239ccdc52e0e1c36be9a96b0786ff5628fa9b98bae80fa6aa6",
+  "artifact": "C:\\dev\\release-artifacts\\suite-141-eb0ac14\\com.wellbuilt.suite-vc141.apk",
+  "apkSha256": "62af8d6ff45abbc1cf05cf05e26afcf29391ecee8542671fd141713e7bec040b",
+  "completedAt": "2026-12-25T16:38:18.415Z",
+  "installed": false,
+  "validation": "TypeScript and all 443 selected tests passed. APK hash, signature, package, native module and JS markers checked. No device install. Test paired ETC 132 and Suite 141 on S24 first."
+}
