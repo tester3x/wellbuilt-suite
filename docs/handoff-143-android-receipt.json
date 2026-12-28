@@ -1,0 +1,23 @@
+{
+  "sourceCommit": "57e6192e314ec9d1b1c6698bcbf57b62a73c4af1",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "checkout": "C:\\dev\\TicketTimeExpo\\tmp\\suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "reservation": "android-release-v143",
+  "reservationTagObject": "c125163b5f31551871cb482cd89e68f21c8fce42",
+  "profile": "preview",
+  "buildMethod": "local Android SDK/Gradle in registered home",
+  "sourceCopy": false,
+  "cloudBuild": false,
+  "package": "com.wellbuilt.suite",
+  "versionCode": 143,
+  "signingSha256": "a7d1b6fb35c848239ccdc52e0e1c36be9a96b0786ff5628fa9b98bae80fa6aa6",
+  "artifact": "C:\\dev\\release-artifacts\\suite-143-57e6192\\com.wellbuilt.suite-vc143.apk",
+  "apkSha256": "9a8dede798e7779c462ade0b4de5ad36d0391cd419e0f54e9fdb4a01a63b0cd6",
+  "completedAt": "2026-12-28T14:09:50.897Z",
+  "installed": false,
+  "checks": "791 service tests including 7 resume scenarios, npm test 135 (overlap), TypeScript and 2 runner tests passed. Verified signed APK includes shift units provider and Home action.",
+  "validation": "S24 disconnected before installation. Resume inspection and matching vehicle selection pending on device. New shift record requires Suite 143 or newer when starting.",
+  "reconciliation": "Fetched remote refs and tags, checked prior release ancestry and inspected changes. Unpublished work on other computers unavailable."
+}
