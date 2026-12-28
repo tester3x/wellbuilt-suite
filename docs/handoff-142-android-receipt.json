@@ -1,0 +1,36 @@
+{
+  "sourceCommit": "bfb61711849f32e607651f771a2c87dff605f2f9",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "checkout": "C:\\dev\\TicketTimeExpo\\tmp\\suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "reservation": "android-release-v142",
+  "reservationTagObject": "749a33113544140c1716213a4fc67c9b9e386312",
+  "profile": "preview",
+  "buildMethod": "local Android SDK/Gradle in registered home",
+  "sourceCopy": false,
+  "cloudBuild": false,
+  "package": "com.wellbuilt.suite",
+  "versionCode": 142,
+  "signingSha256": "a7d1b6fb35c848239ccdc52e0e1c36be9a96b0786ff5628fa9b98bae80fa6aa6",
+  "artifact": "C:\\dev\\release-artifacts\\suite-142-bfb6171\\com.wellbuilt.suite-vc142.apk",
+  "apkSha256": "90d3b002ee815a8ea5a05529656be008d86344927a4571266d43a4f38e61f49b",
+  "completedAt": "2026-12-28T03:27:42.083Z",
+  "installed": true,
+  "installation": {
+    "R5CX15HEGQB": {
+      "at": "2026-12-28T03:28:29.3876005Z",
+      "firstInstall": "2026-02-11 23:53:12",
+      "sha256Verified": true
+    },
+    "RFGL23VJCED": {
+      "sha256Verified": true,
+      "firstInstall": "2026-08-20 00:36:23",
+      "at": "2026-12-28T03:32:29.5067064Z"
+    }
+  },
+  "checks": "535 service tests, TypeScript, release runner tests. Concurrent status requests share only in flight. One same-owner retry on unauthenticated Equipment issuance.",
+  "validation": "Suite 142 + Equipment 129. Signed APK hashes verified S24 first then Fold via wireless ADB. S24 Suite to Equipment general session 9715ms cold cloud and 2365ms repeat. Fold Tickets to Equipment via Suite 2250 and 2549ms with warm auth services. Home reached on both. General session timer excludes launch and rendering. No live DVIR, shift or ticket change, cloud deployment or minimum instance changes.",
+  "reconciliation": "Built exact tagged source after checking origin branches and installed release ancestry. No newer competing release found. Historical independent branches retained. Unpushed remote work cannot be detected.",
+  "followUp": "Measure inspection prefetch and receipt counts on the next real DVIR. Paid warming not enabled."
+}
