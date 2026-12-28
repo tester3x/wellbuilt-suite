@@ -10,6 +10,9 @@ class AccountProvider:ContentProvider(){
  override fun call(method:String,arg:String?,extras:Bundle?):Bundle {
   val c=context ?: throw SecurityException("unavailable")
   if(!AccountTrust.caller(c,Binder.getCallingUid()))throw SecurityException("untrusted_caller")
+  if(method=="shiftUnits" && arg==null && extras==null && callingPackage=="com.wellbuilt.equipment"){
+   return Bundle().apply { putString("value",c.getSharedPreferences("suite_shift_units",0).getString("current",null)) }
+  }
   if(method=="jsaKeys"&&arg==null&&extras==null)return Bundle().apply{putString("value",JsaStore.keys(c))}
   if(method=="jsaRead"&&arg!=null&&extras==null)return Bundle().apply{putString("value",JsaStore.read(c,arg))}
   if(method!="read"||arg!=null||extras!=null)throw SecurityException("unsupported")

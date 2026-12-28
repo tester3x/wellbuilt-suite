@@ -104,6 +104,8 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
   const preTripKey = JSON.stringify([user?.driverId, user?.companyId, shiftStartTime]);
   const [preTripVerifiedFor, setPreTripVerifiedFor] = useState<string | null>(null);
   const [preTripCheckedFor, setPreTripCheckedFor] = useState<string | null>(null);
+  const resuming = useRef(false);
+  const [opening, setOpening] = useState(false);
   const preTripMissing = active && preTripVerifiedFor !== preTripKey;
   const preTripChecking = preTripMissing && preTripCheckedFor !== preTripKey;
   useEffect(() => {
@@ -263,7 +265,7 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
   const viewerShiftDisabled = user?.role === 'viewer';
   const handleShiftPress = () => {
     if (viewerShiftDisabled) return;
-    if (preTripMissing) { router.push('/dvir-resume' as never); return; }
+    if (preTripMissing) { void resumePreTrip(); return; }
     if (arrivalRecord?.endMode === 'already_at_yard') {
       void handleMarkArrived('already_at_yard');
     } else if (returning) {
@@ -319,6 +321,16 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
       const { START_ODOMETER_KEY } = await import('@/core/services/shiftMileage');
       const kv = (await import('@react-native-async-storage/async-storage')).default;
       const suiteShiftId = await getCurrentShiftId();
+      if (suiteShiftId && user?.driverId && user.companyId) {
+        try {
+          const { requireOptionalNativeModule } = await import('expo-modules-core');
+          const bridge = requireOptionalNativeModule<{saveShiftUnits(value:string):Promise<boolean>}>('WellbuiltPlatform');
+          if (bridge && !await bridge.saveShiftUnits(JSON.stringify({
+            shiftId:suiteShiftId, companyId:user.companyId, driverId:user.driverId,
+            truck:data.truckNumber.trim(), trailer:data.trailerNumber.trim(),
+          }))) throw new Error('storage');
+        } catch { console.warn('[Suite-DVIR] Shift units unavailable'); }
+      }
       try {
         if (suiteShiftId && user?.companyId && user.driverId) {
           await kv.setItem(START_ODOMETER_KEY, JSON.stringify({ companyId: user.companyId, driverId: user.driverId, suiteShiftId, reading: data.startOdometer, truckNumber: data.truckNumber }));
@@ -444,10 +456,29 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
       Alert.alert('Shift still open', 'Could not verify the completed Post-Trip. Try again.');
     }
   };
+  const resumePreTrip = async () => {
+    if (resuming.current || preTripChecking || !user || !active) return;
+    if (completedArrivalRecovery) return openCompletedArrival();
+    resuming.current = true;
+    setOpening(true);
+    try {
+      const { resumeCurrentInspection } = await import('@/core/services/dvirGate/resumeCurrentInspection');
+      const result = await resumeCurrentInspection(user, active, undefined, 'pre_trip');
+      if (result === 'complete') setPreTripVerifiedFor(preTripKey);
+      else if (result === 'finish_shift') await openCompletedArrival();
+      else if (result !== 'launched') throw new Error('shift changed');
+    } catch {
+      Alert.alert('Could not reopen Pre-Trip', 'Your shift is still open. Please try Resume Pre-Trip again.');
+    } finally {
+      resuming.current = false;
+      setOpening(false);
+    }
+  };
   const preTripRecovery = preTripMissing && !preTripChecking && <View>
     {completedArrivalRecovery && <Text style={s.etcNotice}>Post-Trip is complete. Pre-Trip was not confirmed. Finish ending this shift without marking Pre-Trip complete.</Text>}
-    <Pressable accessibilityRole="button" onPress={() => completedArrivalRecovery ? void openCompletedArrival() : router.push('/dvir-resume' as never)} style={{padding:16,borderWidth:1,borderColor:colors.brand.accent,borderRadius:12,marginTop:10}}>
-      <Text style={{color:colors.brand.accent,textAlign:'center',fontWeight:'700'}}>{completedArrivalRecovery ? 'Finish ending shift' : 'Resume Pre-Trip DVIR'}</Text>
+    {!completedArrivalRecovery && <Text style={s.etcNotice}>Shift active • Pre-Trip incomplete</Text>}
+    <Pressable accessibilityRole="button" disabled={opening} onPress={() => void resumePreTrip()} style={{padding:16,borderWidth:1,borderColor:colors.brand.accent,borderRadius:12,marginTop:10}}>
+      <Text style={{color:colors.brand.accent,textAlign:'center',fontWeight:'700'}}>{completedArrivalRecovery ? 'Finish ending shift' : opening ? 'Opening Pre-Trip…' : 'Resume Pre-Trip DVIR'}</Text>
     </Pressable>
   </View>;
   const arrivalModal = (

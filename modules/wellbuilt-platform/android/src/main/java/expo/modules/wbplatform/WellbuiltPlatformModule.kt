@@ -59,6 +59,9 @@ class WellbuiltPlatformModule:Module(){
  }
  override fun definition()=ModuleDefinition {
   Name("WellbuiltPlatform")
+  AsyncFunction("saveShiftUnits") { value:String ->
+   context().getSharedPreferences("suite_shift_units",Context.MODE_PRIVATE).edit().putString("current",value).commit()
+  }
   Events("connectionChanged","accountChanged")
   OnCreate {
    val m=context().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
