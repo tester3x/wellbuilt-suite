@@ -39,7 +39,10 @@ test('production verifier uses only the canonical owner and current server phase
  });
  assert.equal(await exports.isCurrentEquipmentReceipt(old),false);
  post={inspectionId:old.inspectionId,completedAt:old.completedAt};assert.equal(await exports.isCurrentEquipmentReceipt(old),true);
+ const concurrent = await Promise.all([old,old,{...old,inspectionId:'other'}].map(row=>exports.isCurrentEquipmentReceipt(row)));
+ assert.deepEqual(concurrent,[true,true,false]);
+ assert.equal(calls.length,3);
  post={inspectionId:'replacement',completedAt:old.completedAt};assert.equal(await exports.isCurrentEquipmentReceipt(old),false);
  owner={kind:'driver',driverId:'other-driver',companyId:'fixture-company'};assert.equal(await exports.isCurrentEquipmentReceipt(old),false);
- assert.equal(calls.length,3);assert.ok(calls.every(c=>c.name==='resolveDriverDvirStatus'&&c.payload.expectedDriverId==='fixture-driver'));
+ assert.equal(calls.length,4);assert.ok(calls.every(c=>c.name==='resolveDriverDvirStatus'&&c.payload.expectedDriverId==='fixture-driver'));
 });

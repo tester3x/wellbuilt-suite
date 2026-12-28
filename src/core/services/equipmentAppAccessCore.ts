@@ -43,7 +43,15 @@ export function createEquipmentAccessHandler(ops:EquipmentAccessOps) {
       const owner=await ops.identity(false);
       if(ops.epoch()!==epoch||!stillCurrent())throw Error('account_changed');
       if(!owner||owner.kind!=='driver'||owner.driverId!==local.driverId||owner.companyId!==local.companyId)throw Error('not_authorized');
-      const result=await ops.issue(request.codeChallenge) as {version?:unknown;code?:unknown;expiresAtMs?:unknown};
+      const result=await ops.issue(request.codeChallenge).catch(async error=>{
+        if(error?.code!=='functions/unauthenticated'||ops.epoch()!==epoch||!stillCurrent())throw error;
+        const refreshed=await ops.identity(true);
+        const active=await ops.local();
+        if(ops.epoch()!==epoch||!stillCurrent()||refreshed?.kind!=='driver'||refreshed.uid!==owner.uid||
+          refreshed.driverId!==owner.driverId||refreshed.companyId!==owner.companyId||
+          active.driverId!==local.driverId||active.companyId!==local.companyId)throw Error('account_changed');
+        return ops.issue(request.codeChallenge);
+      }) as {version?:unknown;code?:unknown;expiresAtMs?:unknown};
       const current=await ops.identity(false);const liveLocal=await ops.local();
       if(ops.epoch()!==epoch||!stillCurrent()||!current||current.uid!==owner.uid||current.kind!=='driver'||current.driverId!==owner.driverId||current.companyId!==owner.companyId
           ||liveLocal.driverId!==local.driverId||liveLocal.companyId!==local.companyId)throw Error('account_changed');

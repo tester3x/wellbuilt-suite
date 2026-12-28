@@ -128,9 +128,9 @@ describe('shift DVIR stays on the shift actions', () => {
     );
 
     // 2. The close goes through the checked path, which requires the receipt.
-    const arrival = row.slice(row.indexOf('onConfirm={async (miles)'));
+    const arrival = row.slice(row.indexOf('onConfirm={async (miles, reading, truckSwapped)'));
     const finalize = arrival.indexOf('coordinator.finalizeArrival(gate, {');
-    const close = arrival.indexOf('close: async (m) => (await onArrived(m)) !== false');
+    const close = arrival.indexOf('close: async (m) => (await onArrived(m, reading)) !== false');
     assert.ok(finalize > -1, 'the final submit goes through finalizeArrival');
     assert.ok(close > finalize, 'the close is the callback finalizeArrival invokes');
     assert.match(arrival, /if \(!result\.ok\) \{[\s\S]*return false;/, 'a blocked submit keeps the modal and permits a deliberate retry');

@@ -85,3 +85,15 @@ test('retry after failure still rejects a changed account',async()=>{
  h.ops.identity=async()=>({uid:'other',kind:'driver',driverId:'other',companyId:'company-a'});
  await assert.rejects(run(req),/not_authorized/);assert.equal(h.opened.length,0);
 });
+
+test('only an unauthenticated issue retries once after a same-owner refresh',async()=>{
+ for(const swap of [false,true]){
+  const h=harness(), issue=h.ops.issue, identity=h.ops.identity;
+  let calls=0;
+  h.ops.issue=async challenge=>{if(++calls===1)throw {code:'functions/unauthenticated'};return issue(challenge);};
+  h.ops.identity=async refresh=>{if(refresh&&swap)h.change();return identity(refresh);};
+  const work=createEquipmentAccessHandler(h.ops)(req);
+  if(swap)await assert.rejects(work,/account_changed/);else await work;
+  assert.equal(calls,swap?1:2);assert.equal(h.opened.length,swap?0:1);
+ }
+});
