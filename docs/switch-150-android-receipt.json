@@ -1,0 +1,28 @@
+{
+  "sourceCommit": "10d11c38ceeb59640e71a7592c6a813da40f9fb1",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "checkout": "C:\\dev\\TicketTimeExpo\\tmp\\suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "reservation": "android-release-v150",
+  "reservationTagObject": "8cfd0384244306d3d75a9b5b674d3b07236fe176",
+  "profile": "preview",
+  "buildMethod": "local Android SDK/Gradle in registered home",
+  "sourceCopy": false,
+  "cloudBuild": false,
+  "package": "com.wellbuilt.suite",
+  "versionCode": 150,
+  "signingSha256": "a7d1b6fb35c848239ccdc52e0e1c36be9a96b0786ff5628fa9b98bae80fa6aa6",
+  "artifact": "C:\\dev\\release-artifacts\\suite-150-10d11c3\\com.wellbuilt.suite-vc150.apk",
+  "apkSha256": "5eae2610fdfa995127a8978545da0772cab16a9487b052d4f90e569f600754c5",
+  "completedAt": "2026-12-29T19:27:32.533Z",
+  "installed": true,
+  "installation": {
+    "firstInstall": "2026-02-11 23:53:12",
+    "sha256Verified": true,
+    "at": "2026-12-29T19:27:39.8781314Z"
+  },
+  "checks": "138 app tests, four settings and runner tests and TypeScript passed.",
+  "validation": "S24 verified signed in-place install. Used Back to WB S from Equipment 139. Active shift intact and signed replacement recognized without prompting another inspection.",
+  "reconciliation": "Reviewed current origin branches against prior release. Unpushed other-machine work cannot be detected."
+}
