@@ -15,7 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { finalizeArrival } from './arrivalCoordinator';
 import { saveReceiptIdempotent } from './dvirReceiptStore';
-import { writeArrivalRecord, readArrivalRecord } from './arrivalFlow';
+import { writeArrivalRecord, readArrivalRecord, ownsArrivalDialog } from './arrivalFlow';
 import type { DvirGateDeps } from './dvirGateService';
 import type { JsaCloseDecision } from '../shiftJsaClose';
 
@@ -335,4 +335,32 @@ test('a blocked close for another shift cannot be finalized by this one', async 
     paperworkConfirmed: true, odometerMiles: 333, close: async () => true, jsaGate: async () => FINALIZE,
   });
   assert.equal(result.ok, false);
+});
+
+test('only the focused Home can display the arrival and neither Home can reopen it after close', async () => {
+  const {kv} = memKv();
+  await arrivedAwaitingFinal(kv);
+  const record = await readArrivalRecord(kv);
+  const open = {kind:'open', periodId:SHIFT};
+  assert.equal(ownsArrivalDialog(true, true, open, record), true);
+  assert.equal(ownsArrivalDialog(false, true, open, record), false);
+  assert.equal(ownsArrivalDialog(true, false, open, record), false);
+  assert.equal(ownsArrivalDialog(true, true, {kind:'none'}, record), false);
+  assert.equal(ownsArrivalDialog(true, true, {kind:'open',periodId:'next'}, record), false);
+  assert.equal(ownsArrivalDialog(true, true, open, null), false);
+  assert.equal(ownsArrivalDialog(true, true, {kind:'legacy'}, record), true);
+});
+
+test('storage cleanup failure after a confirmed server close cannot turn it into a failed shift', async () => {
+  const {kv}=memKv();
+  await arrivedAwaitingFinal(kv);
+  kv.removeItem=async()=>{throw Error('storage busy');};
+  let submitted=0;
+  const result=await finalizeArrival(gateDeps(kv),{
+    paperworkConfirmed:true,odometerMiles:400,jsaGate:async()=>NOT_REQUIRED,
+    close:async miles=>{submitted++;assert.equal(miles,400);return true;},
+  });
+  assert.equal(result.ok,true);
+  assert.equal(submitted,1);
+  assert.equal(ownsArrivalDialog(true,false,{kind:'none'},await readArrivalRecord(kv)),false);
 });

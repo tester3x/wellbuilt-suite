@@ -231,7 +231,10 @@ async function runClose(
     odometerMiles: opts.odometerMiles,
   });
   if (after.clearRecord) {
-    await clearArrivalRecord(deps.kv);
+    // A cleanup failure cannot undo a confirmed close. Restore also checks
+    // the active shift and exact period before trusting a retained record.
+    await clearArrivalRecord(deps.kv).catch(() =>
+      console.warn('[Arrival] Closed shift, arrival cleanup failed'));
   } else if (after.keepRecord) {
     await writeArrivalRecord(deps.kv, after.keepRecord);
   }

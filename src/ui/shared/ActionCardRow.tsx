@@ -9,6 +9,8 @@ import { View, Text, StyleSheet, Pressable, Animated, Alert, AppState } from 're
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
+import { useIsFocused } from '@react-navigation/native';
+import { ownsArrivalDialog } from '@/core/services/dvirGate/arrivalFlow';
 import { colors, spacing, radius, typography } from '@/core/theme';
 import { useAppLauncher } from '@/core/hooks/useAppLauncher';
 import { type JsaMode } from '@/core/services/companyConfig';
@@ -149,6 +151,8 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
    * Try again) instead of only naming the problem.
    */
   const [jsaBlock, setJsaBlock] = useState<BlockedJsaClose | null>(null);
+  const focused = useIsFocused();
+  const ownsArrival = ownsArrivalDialog(focused, active, shiftAuthorityUi, arrivalRecord);
   const markArrivedBusy = useRef(false);
 
   useEffect(() => {
@@ -207,7 +211,16 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
 
   /** Restore the final step after a receipt return or a process restart. */
   useEffect(() => {
-    if (!active) { setCompletedArrivalRecovery(false); setArrivalRecord(null); return; }
+    if (!active || shiftAuthorityUi.kind === 'none') {
+      setShowArrivalModal(false);
+      setCompletedArrivalRecovery(false);
+      setArrivalRecord(null);
+      setPostTripVerified(false);
+      setJsaBlock(null);
+      setArrivalError(null);
+      return;
+    }
+    if (!focused) return;
     let cancelled = false;
     const restore = async () => {
       try {
@@ -229,7 +242,8 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
     void restore();
     const sub = AppState.addEventListener('change', state => { if (state === 'active') void restore(); });
     return () => { cancelled = true; sub.remove(); };
-  }, [active, returning, shiftStartTime, preTripMissing]);
+  }, [active, returning, shiftStartTime, preTripMissing, focused, shiftAuthorityUi.kind,
+    shiftAuthorityUi.kind === 'open' ? shiftAuthorityUi.periodId : null]);
   const [startConfirmBusy, setStartConfirmBusy] = useState(false);
   const [etcNotice, setEtcNotice] = useState<string | null>(null);
   useEffect(() => subscribeEtcNotice(setEtcNotice), []);
@@ -483,9 +497,10 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
   </View>;
   const arrivalModal = (
     <ShiftArrivalModal
-          visible={showArrivalModal}
+          visible={showArrivalModal && ownsArrival}
           onClose={() => { setShowArrivalModal(false); setJsaBlock(null); }}
           onConfirm={async (miles, reading, truckSwapped) => {
+            if (!ownsArrival) return false;
             // Only this submit closes the shift, and only once every condition
             // holds: a verified Post-Trip receipt for THIS shift, the driver's
             // paperwork confirmation, and valid miles.
@@ -524,17 +539,18 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
                   ? 'The post-trip inspection for this shift is not recorded yet. Your shift is still open.'
                   : result.reason === 'odometer_invalid'
                     ? 'Check total miles (0–5000 whole miles). Your shift is still open.'
-                    : 'Could not end shift. Your shift is still open — try again.';
+                    : 'Could not confirm the shift ended. Check your shift status before retrying.';
                 setArrivalError(message);
                 return false; // keep the modal open and recoverable
               }
               setJsaBlock(null);
-              await gate.clearDvirRoutingAfterFinalization();
               setShowArrivalModal(false);
+              await gate.clearDvirRoutingAfterFinalization().catch(() =>
+                console.warn('[Arrival] Closed shift, pending route cleanup failed'));
               return true;
             } catch (err) {
               console.warn('[ActionCardRow] arrival confirm failed:', err);
-              setArrivalError('Could not end shift. Your shift is still open — try again.');
+              setArrivalError('Could not confirm the shift ended. Check your shift status before retrying.');
               return false;
             }
           }}

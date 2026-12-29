@@ -277,3 +277,12 @@ export function returnDriveDurationMs(input: {
   if (Number.isNaN(endMs) || endMs < start) return null;
   return endMs - start;
 }
+
+// Home can stay mounted behind DVIR and Day Summary. A native Modal from
+// that screen must not cover a new route or outlive its own shift.
+export function ownsArrivalDialog(focused: boolean, active: boolean,
+  authority: { kind: string; periodId?: string }, record: ArrivalRecord | null): boolean {
+  if (!focused || !active || !record) return false;
+  return authority.kind === 'legacy' ||
+    (authority.kind === 'open' && !!authority.periodId && authority.periodId === record.shiftId);
+}

@@ -381,7 +381,9 @@ export async function closeEnforcedExplicit(deps: {
   try {
     const result = await client.close(periodId, deps.odometerMiles, deps.endMode);
     if (stale(deps.gate)) return { ok: false, reason: 'stale_generation' };
-    await AsyncStorage.removeItem(OFFLINE_SHIFT_RECEIPT_KEY);
+    if (result.closedPeriodId !== periodId) return { ok: false, reason: 'period_mismatch' };
+    await AsyncStorage.removeItem(OFFLINE_SHIFT_RECEIPT_KEY).catch(() =>
+      shiftAuthorityDiag('close.cache_cleanup_failed'));
     shiftAuthorityDiag('close.outcome', {
       alreadyClosed: result.alreadyClosed ? 1 : 0,
       originPrefix: result.closedPeriodId.slice(0, 10),
