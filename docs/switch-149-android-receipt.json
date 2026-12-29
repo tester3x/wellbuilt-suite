@@ -1,0 +1,28 @@
+{
+  "sourceCommit": "bbebdba5c1fadc0d65d1bcbb346a02ecb18636c2",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "checkout": "C:\\dev\\TicketTimeExpo\\tmp\\suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "reservation": "android-release-v149",
+  "reservationTagObject": "6e6dedb4a7e81a1d11aab531fd8ed8cca0559ca9",
+  "profile": "preview",
+  "buildMethod": "local Android SDK/Gradle in registered home",
+  "sourceCopy": false,
+  "cloudBuild": false,
+  "package": "com.wellbuilt.suite",
+  "versionCode": 149,
+  "signingSha256": "a7d1b6fb35c848239ccdc52e0e1c36be9a96b0786ff5628fa9b98bae80fa6aa6",
+  "artifact": "C:\\dev\\release-artifacts\\suite-149-bbebdba\\com.wellbuilt.suite-vc149.apk",
+  "apkSha256": "3b024c1ea365bf4172cde618a62d20d8495c2f8b18a0b033f1dc3dc672c39733",
+  "completedAt": "2026-12-29T19:23:33.236Z",
+  "installed": true,
+  "installation": {
+    "firstInstall": "2026-02-11 23:53:12",
+    "sha256Verified": true,
+    "at": "2026-12-29T19:23:40.5754291Z"
+  },
+  "checks": "138 app tests, four settings/runner tests, TypeScript and release signer checks.",
+  "validation": "S24 verified against live signed replacement. Stale resume banner cleared on first open and after returning from Equipment. Shift remained open, no new signature or post-trip.",
+  "reconciliation": "Reviewed current origin branches against prior release. Unpushed other-machine work cannot be detected."
+}
