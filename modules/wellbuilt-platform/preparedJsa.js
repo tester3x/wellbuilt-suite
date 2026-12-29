@@ -124,6 +124,11 @@ exports.createPreparedJsaRuntime=function({store,owner,call,mint,hash,now=Date.n
  }
  async function endShift(shiftId){const o=await current(),all=await rows('bundle',o);await periods.confirmEnd(o,shiftId);for(const g of all.filter(g=>g.shiftId===shiftId))if(!await read('ended/'+g.binding.jsaPeriodId,o))await write('ended/'+g.binding.jsaPeriodId,{shiftId,at:now()},o);}
  return {preload,bundle,inspect,record,proof,commitEvent,drain,endShift,confirmShift,
+  async equipmentScope(){
+   const o=await current(),shift=await periods.confirmedShift(o);
+   await check(o);
+   return shift?.open ? {shiftId:shift.id,driverId:o.driverId,companyId:o.companyId} : null;
+  },
   async localOffShiftStatus(){return periods.offShiftStatus(await current());},
   async endLocalOffShift(periodId){await periods.endLocal(await current(),periodId);},
   async request(job){const {o,g}=await bundle(job.operator);const id=await mint();await write('request/'+id,{id,grantId:g.id,job,at:now()},o);return id;},

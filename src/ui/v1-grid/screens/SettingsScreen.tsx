@@ -62,7 +62,7 @@ export default function SettingsScreen() {
     (async () => {
       const [p, v] = await Promise.all([
         loadDriverProfile(hash),
-        loadVehicleInfo(hash),
+        loadVehicleInfo(hash, true),
       ]);
 
       if (cancelled) return;
@@ -121,8 +121,8 @@ export default function SettingsScreen() {
         promises.push(
           saveDriverProfile(hash, {
             legalName: legalName.trim(),
-            phone: phone.trim() || undefined,
-            cdl: cdl.trim() || undefined,
+            phone: phone.trim(),
+            cdl: cdl.trim(),
           })
         );
       }
@@ -130,8 +130,8 @@ export default function SettingsScreen() {
       if (vehicleDirty) {
         promises.push(
           saveVehicleInfo(hash, {
-            truckNumber: truckNumber.trim(),
-            trailerNumber: trailerNumber.trim(),
+            ...(truckNumber !== vehicle.truckNumber ? {truckNumber:truckNumber.trim()} : {}),
+            ...(trailerNumber !== vehicle.trailerNumber ? {trailerNumber:trailerNumber.trim()} : {}),
           })
         );
       }

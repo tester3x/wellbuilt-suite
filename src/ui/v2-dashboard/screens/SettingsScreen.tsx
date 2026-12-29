@@ -38,7 +38,10 @@ export default function SettingsScreen() {
           </View>
           <View style={styles.optionGroup}>
             {supportedLanguages.map(lang => (
-              <Pressable key={lang} onPress={() => setLanguage(lang)}
+              <Pressable key={lang} onPress={() => {
+                    setLanguage(lang);
+                    void import('@/core/services/driverSettings').then(({settings})=>settings.save({language:lang})).catch(()=>{});
+                  }}
                 style={[styles.optionRow, currentLanguage === lang && styles.optionRowActive]}>
                 <Text style={[styles.optionText, currentLanguage === lang && styles.optionTextActive]}>
                   {t(`settings.languages.${lang}`)}

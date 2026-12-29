@@ -210,6 +210,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const platformAccountReady=require('../../../modules/wellbuilt-platform/AccountGate').useAccountReady() as boolean;
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  useEffect(()=>{
+    if (!user?.driverId) return;
+    return require('../services/driverSettings').settings.observe();
+  },[user?.driverId,user?.companyId]);
   const [shiftActive, setShiftActive] = useState(false);
   const [shiftStartTime, setShiftStartTime] = useState<string | null>(null);
   const [returningToYard, setReturningToYard] = useState(false);

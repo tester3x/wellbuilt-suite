@@ -26,7 +26,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, radius, typography } from '@/core/theme';
 import { useAuth } from '@/core/context/AuthContext';
-import { loadVehicleInfo, saveVehicleInfo } from '@/core/services/driverProfile';
+import { loadVehicleInfo } from '@/core/services/driverProfile';
 import { fetchCompanyPackages, fetchCompanyConfig, canonicalizeJsaMode, type ShiftPackageOption } from '@/core/services/companyConfig';
 
 type JsaModeCanonical = 'off' | 'per_shift' | 'per_job';
@@ -116,7 +116,7 @@ export default function ShiftStartModal({ visible, onClose, onConfirm, confirmin
         setJsaMode(canonicalizeJsaMode(cfg?.jsaMode));
 
         // Load vehicle info
-        const vehicle = await loadVehicleInfo(user?.passcodeHash || '');
+        const vehicle = await loadVehicleInfo(user?.passcodeHash || '', true);
         setTruckNumber(vehicle.truckNumber || '');
         setTrailerNumber(vehicle.trailerNumber || '');
 
@@ -133,13 +133,6 @@ export default function ShiftStartModal({ visible, onClose, onConfirm, confirmin
 
   const handleConfirm = useCallback(async () => {
     if (confirming || loading) return;
-    // Save vehicle info for next time + SSO relay
-    if (user?.passcodeHash) {
-      saveVehicleInfo(user.passcodeHash, {
-        truckNumber: truckNumber.trim(),
-        trailerNumber: trailerNumber.trim(),
-      }).catch(() => {});
-    }
     // The caller binds this optional reading to the successfully claimed shift.
 
     await onConfirm({
