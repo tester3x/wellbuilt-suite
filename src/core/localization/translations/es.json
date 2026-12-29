@@ -255,7 +255,9 @@
     "legalNamePlaceholder": "Su nombre legal completo",
     "phonePlaceholder": "(xxx) xxx-xxxx",
     "cdlPlaceholder": "Licencia de conducir comercial",
-    "vehicleSubtitle": "Camión y remolque que conduce hoy",
+    "sharedDefaults": "Compartido",
+    "thisShift": "Turno actual",
+    "vehicleSubtitle": "Se completarán al iniciar el próximo turno.",
     "truckNumberPlaceholder": "ej., 42",
     "trailerNumberPlaceholder": "ej., T-15"
   }

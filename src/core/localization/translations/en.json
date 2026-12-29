@@ -255,7 +255,9 @@
     "legalNamePlaceholder": "Your full legal name",
     "phonePlaceholder": "(xxx) xxx-xxxx",
     "cdlPlaceholder": "Commercial driver's license",
-    "vehicleSubtitle": "Truck and trailer you're driving today",
+    "sharedDefaults": "Shared defaults",
+    "thisShift": "This shift",
+    "vehicleSubtitle": "These fill in automatically at your next shift start.",
     "truckNumberPlaceholder": "e.g., 42",
     "trailerNumberPlaceholder": "e.g., T-15"
   }

@@ -3,7 +3,8 @@
 // Same profile path as WB T: drivers/approved/{hash}/profile/
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, Image, TouchableOpacity } from 'react-native';
+import { shiftVehicle } from "@/core/services/driverSettings";
+import { AppState, View, Text, StyleSheet, ScrollView, Pressable, TextInput, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, Image, TouchableOpacity } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -54,18 +55,27 @@ export default function SettingsScreen() {
 
   const hash = user?.passcodeHash || '';
 
-  // Load profile + vehicle on mount
+  const [shift,setShift]=useState<VehicleInfo|null>(null);
+  const busy=useRef(false);
+  busy.current=profileDirty || vehicleDirty || saving;
+  // Read again on foreground without replacing unsaved edits.
   useEffect(() => {
     if (!hash) return;
     let cancelled = false;
 
-    (async () => {
+    let generation=0;
+    const refresh=async () => {
+      const request=++generation;
+      const current=await shiftVehicle();
+      if(cancelled || request!==generation)return;
+      setShift(current);
+      if(busy.current)return;
       const [p, v] = await Promise.all([
         loadDriverProfile(hash),
         loadVehicleInfo(hash, true),
       ]);
 
-      if (cancelled) return;
+      if (cancelled || request!==generation || busy.current) return;
 
       if (p) {
         setProfile(p);
@@ -82,9 +92,10 @@ export default function SettingsScreen() {
       setTruckNumber(v.truckNumber);
       setTrailerNumber(v.trailerNumber);
       setLoading(false);
-    })();
-
-    return () => { cancelled = true; };
+    };
+    void refresh();
+    const sub=AppState.addEventListener('change',s=>{if(s==='active')void refresh();});
+    return () => { cancelled = true; sub.remove(); };
   }, [hash]);
 
   // Track dirty state
@@ -120,9 +131,9 @@ export default function SettingsScreen() {
       if (profileDirty) {
         promises.push(
           saveDriverProfile(hash, {
-            legalName: legalName.trim(),
-            phone: phone.trim(),
-            cdl: cdl.trim(),
+            ...(legalName!==(profile?.legalName||profile?.displayName||'')?{legalName:legalName.trim()}:{}),
+            ...(phone!==(profile?.phone||'')?{phone:phone.trim()}:{}),
+            ...(cdl!==(profile?.cdl||'')?{cdl:cdl.trim()}:{}),
           })
         );
       }
@@ -153,7 +164,7 @@ export default function SettingsScreen() {
     } finally {
       setSaving(false);
     }
-  }, [hash, saving, profileDirty, vehicleDirty, legalName, phone, cdl, truckNumber, trailerNumber]);
+  }, [hash, profile, saving, profileDirty, vehicleDirty, legalName, phone, cdl, truckNumber, trailerNumber]);
 
   const handleLanguageChange = useCallback((lang: string) => {
     setLanguage(lang);
@@ -315,11 +326,12 @@ export default function SettingsScreen() {
         <View style={[styles.sectionHeaderRow, { marginTop: spacing.xl }]}>
           <Text style={styles.sectionLabel}>Vehicle & Equipment</Text>
           <View style={styles.deviceBadge}>
-            <MaterialCommunityIcons name="cellphone" size={12} color="#60A5FA" />
-            <Text style={styles.deviceText}>This device</Text>
+            <MaterialCommunityIcons name="cloud-check-outline" size={12} color="#60A5FA" />
+            <Text style={styles.deviceText}>{t('settingsExtra.sharedDefaults')}</Text>
           </View>
         </View>
         <Text style={styles.sectionSubtitle}>{t('settingsExtra.vehicleSubtitle')}</Text>
+        {shift && <Text style={styles.sectionSubtitle}>{t('settingsExtra.thisShift')} · Truck {shift.truckNumber||'—'} · Trailer {shift.trailerNumber||'—'}</Text>}
 
         <View style={styles.fieldGroup}>
           <View style={styles.fieldRow}>
