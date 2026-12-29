@@ -68,7 +68,7 @@ class WellbuiltPlatformModule:Module(){
   }
 
   AsyncFunction("saveShiftUnits") { value:String ->
-   context().getSharedPreferences("suite_shift_units",Context.MODE_PRIVATE).edit().putString("current",value).commit()
+   ShiftAssignments.begin(context(),value)
   }
   Events("connectionChanged","accountChanged")
   OnCreate {

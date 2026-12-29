@@ -15,6 +15,7 @@ export interface DriverProfile {
 export interface VehicleInfo {
   truckNumber: string;
   trailerNumber: string;
+  truckChanged?: boolean;
 }
 
 

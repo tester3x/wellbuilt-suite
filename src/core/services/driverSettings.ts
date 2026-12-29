@@ -107,6 +107,6 @@ export async function shiftVehicle(expected?:{shiftId:string|null;driverId:strin
     if(!v||v.driverId!==scope.driverId||v.companyId!==scope.companyId||v.shiftId!==scope.shiftId||
        typeof v.truck!=='string'||typeof v.trailer!=='string')return null;
     if(JSON.stringify(await preparedShiftJsa.equipmentScope())!==JSON.stringify(scope))return null;
-    return {truckNumber:v.truck,trailerNumber:v.trailer};
+    return {truckNumber:v.truck,trailerNumber:v.trailer,...(v.truckChanged===true?{truckChanged:true}:{})};
   }catch{return null;}
 }

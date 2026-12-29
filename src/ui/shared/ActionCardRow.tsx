@@ -5,7 +5,7 @@
 // On active shift tap, shows ShiftEndModal with end odometer and return options.
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable, Animated, Alert, AppState } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Animated, Alert, AppState, Linking } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
@@ -673,6 +673,12 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
         </Pressable>
       </View>
       {preTripRecovery}
+      {active && !viewerShiftDisabled && !preTripMissing && shiftAuthorityUi.kind==='open' && canUseApp({scheme:'wbequipment'}) &&
+        <Pressable accessibilityRole="button" onPress={()=>void Linking.openURL('wbequipment://equipment-inspection?switching=1').catch(()=>Alert.alert('Switch Equipment','Open WB Equipment and choose Switch Equipment.'))}
+          style={{alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8,paddingVertical:12,marginTop:8,borderRadius:12,borderWidth:1,borderColor:colors.brand.accent}}>
+          <MaterialCommunityIcons name="truck-fast-outline" size={21} color={colors.brand.accent}/>
+          <Text style={{color:colors.brand.accent,fontWeight:'700'}}>Switch Equipment</Text>
+        </Pressable>}
       {preTripMissing && !preTripChecking && !completedArrivalRecovery && !returning && shiftAuthorityUi.kind === 'open' && <Pressable accessibilityRole="button" onPress={() => router.push('/cancel-unstarted-shift' as never)} style={{padding:14}}>
         <Text style={{color:colors.text.muted,textAlign:'center'}}>Cancel unstarted shift</Text>
       </Pressable>}

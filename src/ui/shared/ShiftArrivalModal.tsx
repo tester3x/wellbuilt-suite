@@ -117,7 +117,7 @@ export default function ShiftArrivalModal({
           setStartTruck(truck);
           const saved = arrivalRecord?.shiftId === suiteShiftId ? arrivalRecord : null;
           setRetainedMiles(saved?.odometerMiles ?? null);
-          setTruckSwapped(saved?.truckSwapped === true);
+          setTruckSwapped(saved?.truckSwapped === true || vehicle?.truckChanged === true);
           setEndTruck(vehicle?.truckNumber || saved?.endReading?.truckNumber || '');
           if (saved?.endReading?.truckNumber === truck
             && (!vehicle?.truckNumber || vehicle.truckNumber.trim().toUpperCase() === truck)) {
