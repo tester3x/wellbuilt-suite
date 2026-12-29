@@ -45,7 +45,16 @@ function applyEtcPackageVisibility(manifest, target = PRODUCTION_ETC_TARGET) {
   if (!packages.some((entry) => entry?.$?.['android:name'] === target.visibilityPackage)) {
     packages.push({ $: { 'android:name': target.visibilityPackage } });
   }
-  queries.package = packages;
+  // Repeated Expo prebuilds append the same package list. Android refuses
+  // manifests above the query limit, even when entries are identical.
+  const seen = new Set();
+  queries.package = packages.filter(entry => {
+    const name = entry?.$?.['android:name'];
+    if (!name) return true;
+    if (seen.has(name)) return false;
+    seen.add(name);
+    return true;
+  });
   return manifest;
 }
 

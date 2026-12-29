@@ -159,3 +159,10 @@ test('app config keeps Suite identity and enables only the verified production t
     delete require.cache[TARGET];
   }
 });
+
+test('repeat prebuild preserves unique package visibility without unbounded growth',()=>{
+ const packages=Array.from({length:1100},(_,i)=>({$:{'android:name':'example.app'+(i%3)}}));
+ const m=applyEtcPackageVisibility({queries:[{package:packages}]},PRODUCTION_ETC_TARGET);
+ assert.equal(m.queries[0].package.length,4);
+ assert.equal(applyEtcPackageVisibility(m,PRODUCTION_ETC_TARGET).queries[0].package.length,4);
+});

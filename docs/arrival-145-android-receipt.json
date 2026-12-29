@@ -1,0 +1,21 @@
+{
+  "sourceCommit": "b2463ae7b8c634ba966bc1416be6366d839927a5",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "checkout": "C:\\dev\\TicketTimeExpo\\tmp\\suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "reservation": "android-release-v145",
+  "reservationTagObject": "91c392742153561af41d74bfb9ea5c45c6c8d2b2",
+  "profile": "preview",
+  "buildMethod": "local Android SDK/Gradle in registered home",
+  "sourceCopy": false,
+  "cloudBuild": false,
+  "package": "com.wellbuilt.suite",
+  "versionCode": 145,
+  "signingSha256": "a7d1b6fb35c848239ccdc52e0e1c36be9a96b0786ff5628fa9b98bae80fa6aa6",
+  "artifact": "C:\\dev\\release-artifacts\\suite-145-b2463ae\\com.wellbuilt.suite-vc145.apk",
+  "apkSha256": "81c9fe02b7aa064f516fa0f31ab8e218e9d8e8c6e4e1a0abf5811e083187375a",
+  "completedAt": "2026-12-29T17:28:32.478Z",
+  "installed": false,
+  "validation": "Android refused repeated package queries during install, superseded by 146"
+}
