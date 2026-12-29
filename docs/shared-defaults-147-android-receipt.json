@@ -1,0 +1,28 @@
+{
+  "sourceCommit": "39ca42f91119c3e1f9bb81677a7935c036bf0a4e",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "checkout": "C:\\dev\\TicketTimeExpo\\tmp\\suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "reservation": "android-release-v147",
+  "reservationTagObject": "00f7e55edd2daf63bbe3da5ba4190a1f81384775",
+  "profile": "preview",
+  "buildMethod": "local Android SDK/Gradle in registered home",
+  "sourceCopy": false,
+  "cloudBuild": false,
+  "package": "com.wellbuilt.suite",
+  "versionCode": 147,
+  "signingSha256": "a7d1b6fb35c848239ccdc52e0e1c36be9a96b0786ff5628fa9b98bae80fa6aa6",
+  "artifact": "C:\\dev\\release-artifacts\\suite-147-39ca42f\\com.wellbuilt.suite-vc147.apk",
+  "apkSha256": "240c1477f5fbd140dde963fe312c6073b95149adc4e0a765ddf4719ec72c2396",
+  "completedAt": "2026-12-29T17:39:00.69Z",
+  "installed": true,
+  "installation": {
+    "at": "2026-12-29T17:39:19.066493Z",
+    "firstInstall": "2026-02-11 23:53:12",
+    "sha256Verified": true
+  },
+  "checks": "TypeScript, 137 app tests, 4 settings and runner tests, git diff checks passed.",
+  "validation": "Signed S24 APK hash verified. Suite Settings showed active temporary truck and trailer, with saved defaults displayed separately. Firebase profile unchanged. No shift start or profile change performed.",
+  "reconciliation": "Reviewed current origin branches against prior release. Unpushed other-machine work cannot be detected."
+}
