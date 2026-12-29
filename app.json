@@ -82,7 +82,7 @@
       },
       "edgeToEdgeEnabled": true,
       "package": "com.wellbuilt.suite",
-      "versionCode": 149
+      "versionCode": 150
     },
     "web": {
       "favicon": "./assets/favicon.png"

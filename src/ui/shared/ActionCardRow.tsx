@@ -103,34 +103,50 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
   const { t } = useTranslation();
   const { launchWBApp, canUseApp } = useAppLauncher();
   const { user, shiftAuthorityUi, refreshShiftAuthority, startShiftBusy } = useAuth();
+  const [pendingVerification,setPendingVerification]=useState<string|null>(null);
+  const [verifyAttempt,setVerifyAttempt]=useState(0);
   const preTripKey = JSON.stringify([user?.driverId, user?.companyId, shiftStartTime]);
   const [preTripVerifiedFor, setPreTripVerifiedFor] = useState<string | null>(null);
   const [preTripCheckedFor, setPreTripCheckedFor] = useState<string | null>(null);
   const resuming = useRef(false);
   const [opening, setOpening] = useState(false);
   const preTripMissing = active && preTripVerifiedFor !== preTripKey;
+  const verificationPending = pendingVerification===preTripKey;
   const preTripChecking = preTripMissing && preTripCheckedFor !== preTripKey;
   useEffect(() => {
     let current = true;
     let revision = 0;
-    const check = async () => {
+    let retry:ReturnType<typeof setTimeout>|undefined;
+    const check = async (repeat=false) => {
+      clearTimeout(retry);
       const request = ++revision;
       if (!active) { setPreTripVerifiedFor(null); setPreTripCheckedFor(null); return; }
       try {
         const { getCurrentShiftId } = await import('@/core/services/shiftTracking');
         const { createSuiteDvirGate } = await import('@/core/services/dvirGate');
         const id = await getCurrentShiftId();
-        const complete = id ? await createSuiteDvirGate().isPreTripComplete(id) : false;
-        if (current && request === revision) {
-          setPreTripVerifiedFor(complete ? preTripKey : null);
-          setPreTripCheckedFor(preTripKey);
-        }
-      } catch { if (current && request === revision) { setPreTripVerifiedFor(null); setPreTripCheckedFor(null); } }
+        const gate=createSuiteDvirGate();
+        const complete=id ? await gate.isPreTripComplete(id) : false;
+        if(!current || request!==revision)return;
+        // A signed replacement can be waiting on the ledger. Never prompt a duplicate inspection.
+        const pending=!complete && (!id || !!await gate.readReplacement?.(id));
+        if(!current || request!==revision)return;
+        setPendingVerification(pending?preTripKey:null);
+        setPreTripVerifiedFor(complete?preTripKey:null);
+        setPreTripCheckedFor(preTripKey);
+        if(pending && !repeat)retry=setTimeout(()=>void check(true),2500);
+      } catch {
+        if(!current || request!==revision)return;
+        setPreTripVerifiedFor(null);
+        setPendingVerification(preTripKey);
+        setPreTripCheckedFor(preTripKey);
+        if(!repeat)retry=setTimeout(()=>void check(true),2500);
+      }
     };
     void check();
     const sub = AppState.addEventListener('change', state => { if (state === 'active') void check(); });
-    return () => { current = false; sub.remove(); };
-  }, [active, shiftStartTime, user?.driverId, user?.companyId, preTripKey]);
+    return () => { current = false; clearTimeout(retry); sub.remove(); };
+  }, [active, shiftStartTime, user?.driverId, user?.companyId, preTripKey,verifyAttempt]);
   const [elapsed, setElapsed] = useState('0:00');
   const [shiftElapsed, setShiftElapsed] = useState('0:00');
   const [dotColor, setDotColor] = useState('#34D399');
@@ -448,7 +464,7 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
 
   if (preTripMissing) {
     shiftDisabled = true;
-    shiftSub = preTripChecking ? 'Checking Pre-Trip…' : completedArrivalRecovery ? 'Finish shift' : 'Finish Pre-Trip';
+    shiftSub = preTripChecking ? 'Checking Pre-Trip…' : completedArrivalRecovery ? 'Finish shift' : verificationPending ? 'Verifying Pre-Trip' : 'Finish Pre-Trip';
   }
 
   const openCompletedArrival = async () => {
@@ -488,7 +504,12 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
       setOpening(false);
     }
   };
-  const preTripRecovery = preTripMissing && !preTripChecking && <View>
+  const preTripRecovery = preTripMissing && !preTripChecking && verificationPending && !completedArrivalRecovery ?
+    <View><Text style={s.etcNotice}>Shift active · Waiting for inspection verification</Text>
+      <Pressable accessibilityRole="button" onPress={()=>{setPreTripCheckedFor(null);setVerifyAttempt(n=>n+1);}} style={{padding:14}}>
+        <Text style={{color:colors.brand.accent,textAlign:'center',fontWeight:'700'}}>Check again</Text>
+      </Pressable>
+    </View> : preTripMissing && !preTripChecking && <View>
     {completedArrivalRecovery && <Text style={s.etcNotice}>Post-Trip is complete. Pre-Trip was not confirmed. Finish ending this shift without marking Pre-Trip complete.</Text>}
     {!completedArrivalRecovery && <Text style={s.etcNotice}>Shift active • Pre-Trip incomplete</Text>}
     <Pressable accessibilityRole="button" disabled={opening} onPress={() => void resumePreTrip()} style={{padding:16,borderWidth:1,borderColor:colors.brand.accent,borderRadius:12,marginTop:10}}>
@@ -679,7 +700,7 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
           <MaterialCommunityIcons name="truck-fast-outline" size={21} color={colors.brand.accent}/>
           <Text style={{color:colors.brand.accent,fontWeight:'700'}}>Switch Equipment</Text>
         </Pressable>}
-      {preTripMissing && !preTripChecking && !completedArrivalRecovery && !returning && shiftAuthorityUi.kind === 'open' && <Pressable accessibilityRole="button" onPress={() => router.push('/cancel-unstarted-shift' as never)} style={{padding:14}}>
+      {preTripMissing && !preTripChecking && !verificationPending && !completedArrivalRecovery && !returning && shiftAuthorityUi.kind === 'open' && <Pressable accessibilityRole="button" onPress={() => router.push('/cancel-unstarted-shift' as never)} style={{padding:14}}>
         <Text style={{color:colors.text.muted,textAlign:'center'}}>Cancel unstarted shift</Text>
       </Pressable>}
       {statusRow}
