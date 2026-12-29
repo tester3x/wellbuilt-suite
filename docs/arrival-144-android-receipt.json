@@ -1,0 +1,29 @@
+{
+  "sourceCommit": "b3006ac9be09c70aac6f9f6fbb570955a8ac803e",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "checkout": "C:\\dev\\TicketTimeExpo\\tmp\\suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "reservation": "android-release-v144",
+  "reservationTagObject": "b84a7ba5769336b6d9126299234501fea00b4870",
+  "profile": "preview",
+  "buildMethod": "local Android SDK/Gradle in registered home",
+  "sourceCopy": false,
+  "cloudBuild": false,
+  "package": "com.wellbuilt.suite",
+  "versionCode": 144,
+  "signingSha256": "a7d1b6fb35c848239ccdc52e0e1c36be9a96b0786ff5628fa9b98bae80fa6aa6",
+  "artifact": "C:\\dev\\release-artifacts\\suite-144-b3006ac\\com.wellbuilt.suite-vc144.apk",
+  "apkSha256": "9e6120ded3f234a23ab3e7d72c136cb3cc8cb4a3249e4783cf73ddf937fc7244",
+  "completedAt": "2026-12-29T15:57:43.758Z",
+  "installed": true,
+  "installation": {
+    "firstInstall": "2026-02-11 23:53:12",
+    "sha256Verified": true,
+    "at": "2026-12-29T15:58:00.9136576Z"
+  },
+  "checks": "797 service and UI tests including focused arrival and cleanup faults, npm test 137 overlapping, 2 runner tests, TypeScript, package signature hash and embedded messages.",
+  "validation": "S24 only. Android Back on 143 exposed Shift Complete under stale arrival. 144 off shift and Start Shift on launch and foreground, single unchanged server logout and 400 miles. Fresh live close not exercised.",
+  "evidence": "C:/dev/release-artifacts/suite-arrival-144",
+  "reconciliation": "143 ancestor; other published branches unchanged since 143. December 7 preview type patch reviewed against evolved source. EAS 99, local and tag 143. Unpublished changes on other machines cannot be detected."
+}
