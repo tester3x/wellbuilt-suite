@@ -1,0 +1,28 @@
+{
+  "sourceCommit": "f3e71f0c2b80c3e89f98fb10df98800bb12fb267",
+  "branch": "codex/suite-equipment-entry-20261012",
+  "checkout": "C:\\dev\\TicketTimeExpo\\tmp\\suite-equipment-entry-20261012",
+  "remote": "https://github.com/tester3x/wellbuilt-suite.git",
+  "owner": "01a29b84-0b46-7540-9a46-f56579e01682",
+  "reservation": "android-release-v148",
+  "reservationTagObject": "0c861047139cce6e35e9d282756a48094ebf6ec1",
+  "profile": "preview",
+  "buildMethod": "local Android SDK/Gradle in registered home",
+  "sourceCopy": false,
+  "cloudBuild": false,
+  "package": "com.wellbuilt.suite",
+  "versionCode": 148,
+  "signingSha256": "a7d1b6fb35c848239ccdc52e0e1c36be9a96b0786ff5628fa9b98bae80fa6aa6",
+  "artifact": "C:\\dev\\release-artifacts\\suite-148-f3e71f0\\com.wellbuilt.suite-vc148.apk",
+  "apkSha256": "5076ac9b6c9883fc561d0d90610051343d013c1abbfe7539885f54c6edbc8927",
+  "completedAt": "2026-12-29T19:07:44.592Z",
+  "installed": true,
+  "installation": {
+    "firstInstall": "2026-02-11 23:53:12",
+    "at": "2026-12-29T19:08:25.9380238Z",
+    "sha256Verified": true
+  },
+  "checks": "TypeScript, 137 suite tests, 4 mileage tests and 4 settings and build runner checks passed. Compiled assignment code tested with memory preferences against mismatched identities, stale updates and repeated replacements. Both downstream readers passed with fixture output.",
+  "validation": "S24 in-place install hash verified. Shift remained open and Suite opened Switch Equipment on the correct current units in Equipment 136. No driver signature or live switch supplied.",
+  "reconciliation": "Reviewed current origin branches against prior release. Unpushed other-machine work cannot be detected."
+}
