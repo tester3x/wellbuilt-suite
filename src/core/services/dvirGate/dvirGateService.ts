@@ -18,6 +18,7 @@ import {
   decodeReceiptFromDeepLink,
   validatePhaseCompletionReceipt,
 } from './validateReceipt';
+import { buildIntegrityPayload, PHASE_RECEIPT_SCHEMA, RECEIPT_VERSION } from './receiptTypes';
 import type { DvirReceiptPhase, PhaseCompletionReceipt } from './receiptTypes';
 import {
   buildHandoffOpenDiag,
@@ -91,6 +92,7 @@ export interface DvirGateDeps {
   } | null>;
   nowMs?: () => number;
   /** Production verifies that a cached receipt belongs to the current vehicle cycle. */
+  readReplacement?: (shiftId:string)=>Promise<{driverId:string;companyId:string;shiftId:string;inspectionId:string;changedAt:string}|null>;
   isCurrentReceipt?: (receipt: PhaseCompletionReceipt) => Promise<boolean>;
   /** Optional UI alert (no-op in tests). */
   alert?: (title: string, message: string) => void;
@@ -132,10 +134,31 @@ async function shiftIsActive(deps: DvirGateDeps): Promise<boolean> {
 }
 
 export async function isPreTripCompleteForShift(
-  deps: Pick<DvirGateDeps, 'kv' | 'isCurrentReceipt'>,
+  deps: Pick<DvirGateDeps, 'kv' | 'isCurrentReceipt' | 'readReplacement'> & Partial<Pick<DvirGateDeps,'sha256Hex'|'getCurrentShiftId'>>,
   shiftId: string,
 ): Promise<boolean> {
   const receipt = await getReceipt(deps.kv, shiftId, 'pre_trip');
+  // Equipment-only replacements stay in WB E and never send a return URL.
+  // Reconcile the signed peer event against the same authoritative ledger as a normal return.
+  const assignment=await deps.readReplacement?.(shiftId);
+  if(assignment && receipt?.inspectionId!==assignment.inspectionId){
+    if(!deps.sha256Hex || !deps.isCurrentReceipt || !deps.getCurrentShiftId ||
+       assignment.shiftId!==shiftId || !assignment.driverId || !assignment.companyId ||
+       !assignment.inspectionId.startsWith('dvir_equipment_') ||
+       await deps.getCurrentShiftId()!==shiftId)return false;
+    const fields={schemaVersion:PHASE_RECEIPT_SCHEMA,version:RECEIPT_VERSION,shiftId,
+      phase:'pre_trip',driverHash:assignment.driverId,inspectionId:assignment.inspectionId,
+      receiptId:'rcpt_'+shiftId+'_pre_trip_'+assignment.inspectionId,completedAt:assignment.changedAt} as const;
+    const result=await validatePhaseCompletionReceipt({...fields,integrity:await deps.sha256Hex(buildIntegrityPayload(fields))},
+      {sha256Hex:deps.sha256Hex,expectedShiftId:shiftId,expectedPhase:'pre_trip'});
+    if(!result.ok || !await deps.isCurrentReceipt(result.receipt))return false;
+    const live=await deps.readReplacement?.(shiftId);
+    if(live?.inspectionId!==assignment.inspectionId || live.driverId!==assignment.driverId ||
+       live.companyId!==assignment.companyId || live.changedAt!==assignment.changedAt ||
+       await deps.getCurrentShiftId()!==shiftId)return false;
+    await saveReceiptIdempotent(deps.kv,result.receipt,true);
+    return (await getReceipt(deps.kv,shiftId,'pre_trip'))?.receiptId===result.receipt.receiptId;
+  }
   return !!receipt && receipt.shiftId === shiftId && receipt.phase === 'pre_trip'
     && (!deps.isCurrentReceipt || await deps.isCurrentReceipt(receipt));
 }

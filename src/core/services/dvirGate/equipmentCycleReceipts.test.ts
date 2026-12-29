@@ -46,3 +46,23 @@ test('production verifier uses only the canonical owner and current server phase
  owner={kind:'driver',driverId:'other-driver',companyId:'fixture-company'};assert.equal(await exports.isCurrentEquipmentReceipt(old),false);
  assert.equal(calls.length,4);assert.ok(calls.every(c=>c.name==='resolveDriverDvirStatus'&&c.payload.expectedDriverId==='fixture-driver'));
 });
+
+import {isPreTripCompleteForShift} from './dvirGateService';
+import {createHash} from 'node:crypto';
+test('replace only the pre-trip after signed assignment and current ledger agree',async()=>{
+ const {kv}=memory(),shiftId=old.shiftId;
+ await saveReceiptIdempotent(kv,{...old,phase:'pre_trip'});
+ const next={shiftId,companyId:'fixture-company',driverId:'fixture-driver',inspectionId:'dvir_equipment_12345678',changedAt:new Date().toISOString()};
+ let confirmed=false;
+ const deps={kv,readReplacement:async()=>next,getCurrentShiftId:async()=>shiftId,
+  sha256Hex:async(s:string)=>createHash('sha256').update(s).digest('hex'),
+  isCurrentReceipt:async(r:PhaseCompletionReceipt)=>confirmed&&r.inspectionId===next.inspectionId&&r.completedAt===next.changedAt};
+ assert.equal(await isPreTripCompleteForShift(deps,shiftId),false);
+ assert.equal((await getReceipt(kv,shiftId,'pre_trip'))?.inspectionId,old.inspectionId);
+ confirmed=true;
+ assert.equal(await isPreTripCompleteForShift({...deps,getCurrentShiftId:async()=>'other'},shiftId),false);
+ assert.equal(await isPreTripCompleteForShift(deps,shiftId),true);
+ assert.equal(await isPreTripCompleteForShift(deps,shiftId),true);
+ assert.equal((await getReceipt(kv,shiftId,'pre_trip'))?.inspectionId,next.inspectionId);
+ assert.equal(await getReceipt(kv,shiftId,'post_trip'),null);
+});

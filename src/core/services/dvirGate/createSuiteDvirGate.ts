@@ -73,6 +73,17 @@ export function createSuiteDvirGate(opts?: {
     sha256Hex,
     getCurrentShiftId,
     isCurrentReceipt: isCurrentEquipmentReceipt,
+    readReplacement: async shiftId=>{
+      const bridge=require('expo-modules-core').requireOptionalNativeModule('WellbuiltPlatform');
+      const units=JSON.parse(await bridge?.readShiftUnits?.()||'null');
+      if(!units?.inspectionId || units.shiftId!==shiftId)return null;
+      const {getOwnedVerifiedIdentity}=await import('../firebaseAuthBoundary');
+      const {getFirebaseApp}=await import('../firebaseApp');
+      const who=await getOwnedVerifiedIdentity(getFirebaseApp());
+      if(who?.kind!=='driver'||who.companyId!==units.companyId||who.driverId!==units.driverId)
+        throw Error('Equipment owner changed');
+      return units;
+    },
     getSso: opts?.getSso,
     isShiftActive: opts?.isShiftActive,
     openUrl: (url) => Linking.openURL(url),
