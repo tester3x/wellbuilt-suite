@@ -14,6 +14,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, radius } from '@/core/theme';
 import type { IdleAdvisorReturn } from '@/core/services/idleAdvisorLink';
+import IdleAdviceSummary from './IdleAdviceSummary';
 
 interface ShiftEndModalProps {
   visible: boolean;
@@ -55,13 +56,7 @@ export default function ShiftEndModal({ visible, onClose, onReturnToYard, onAlre
             </View>
           </View>
 
-          <View style={s.adviceCard}>
-            <Text style={s.adviceTitle}>PARKED TRUCK · IDLE ADVICE</Text>
-            <Text style={s.adviceResult}>{idleAdvice ? idleAdvice.recommendation === 'shutdown' ? 'Shut down' : idleAdvice.recommendation === 'consider-alternative' ? 'Consider approved alternative' : 'Insufficient data' : 'Insufficient data'}</Text>
-            <Text style={s.adviceText}>{idleAdvice?.reason || 'Set this truck’s next run and check its weather and engine profile in Idle Advisor.'}</Text>
-            <Text style={s.adviceMeta}>Forecast low: {idleAdvice?.lowF == null ? 'Unavailable' : `${idleAdvice.lowF} °F`} · Parked: {idleAdvice ? `${idleAdvice.parkedHours.toFixed(1)} hr` : 'Unknown'}</Text>
-            {onOpenIdleAdvisor && <Pressable accessibilityRole="button" onPress={onOpenIdleAdvisor} style={s.adviceLink}><Text style={s.adviceLinkText}>Open Idle Advisor for details</Text></Pressable>}
-          </View>
+          <IdleAdviceSummary advice={idleAdvice} onOpen={onOpenIdleAdvisor} />
 
           {/* Buttons */}
           {error ? <Text accessibilityRole="alert" style={{ color: '#fca5a5', marginBottom: 12 }}>{error}</Text> : null}
@@ -102,13 +97,6 @@ const s = StyleSheet.create({
     maxHeight: '90%',
   },
   cardContent: { padding: 24 },
-  adviceCard: { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: colors.border.subtle, borderWidth: 1, borderRadius: radius.md, padding: 12, marginBottom: 16, gap: 5 },
-  adviceTitle: { color: colors.text.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  adviceResult: { color: '#fbbf24', fontSize: 17, fontWeight: '700' },
-  adviceText: { color: '#fff', fontSize: 13, lineHeight: 18 },
-  adviceMeta: { color: colors.text.muted, fontSize: 12 },
-  adviceLink: { alignSelf: 'flex-start', paddingVertical: 8 },
-  adviceLinkText: { color: colors.brand.accent, fontSize: 13, fontWeight: '700' },
   headerIcon: {
     alignSelf: 'center',
     marginBottom: 8,

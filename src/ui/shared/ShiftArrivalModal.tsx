@@ -22,6 +22,8 @@ import { returnDriveDurationMs, type ArrivalRecord } from '@/core/services/dvirG
 import { useAuth } from '@/core/context/AuthContext';
 import { START_ODOMETER_KEY, readBoundStartOdometer, readBoundStartTruck, resolveArrivalMileage, type SuiteOdometerReading } from '@/core/services/shiftMileage';
 import { loadVehicleInfo } from '@/core/services/driverProfile';
+import type { IdleAdvisorReturn } from '@/core/services/idleAdvisorLink';
+import IdleAdviceSummary from './IdleAdviceSummary';
 
 interface ShiftArrivalModalProps {
   visible: boolean;
@@ -45,6 +47,8 @@ interface ShiftArrivalModalProps {
   recoveryAction?: { label: string; onPress: () => void } | null;
   returnStartTime: string | null;
   arrivalRecord?: ArrivalRecord | null;
+  idleAdvice?: IdleAdvisorReturn | null;
+  onOpenIdleAdvisor?: () => void;
 }
 
 function formatReturnDrive(ms: number | null): string {
@@ -70,6 +74,7 @@ function CheckItem({ label, checked, onToggle }: { label: string; checked: boole
 export default function ShiftArrivalModal({
   visible, onClose, onConfirm, returnStartTime, arrivalRecord,
   postTripVerified = false, preTripUnconfirmed = false, errorText, recoveryAction,
+  idleAdvice, onOpenIdleAdvisor,
 }: ShiftArrivalModalProps) {
   const { user } = useAuth();
   const [etcMiles, setEtcMiles] = useState<number | null>(null);
@@ -189,6 +194,8 @@ export default function ShiftArrivalModal({
                 </View>
               ) : null}
             </View>
+
+            <View style={{ paddingHorizontal: 24 }}><IdleAdviceSummary advice={idleAdvice} onOpen={onOpenIdleAdvisor} /></View>
 
             {/* End Odometer */}
             <Text style={s.sectionLabel}>SHIFT MILEAGE</Text>

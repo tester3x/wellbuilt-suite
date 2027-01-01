@@ -532,6 +532,8 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
   const arrivalModal = (
     <ShiftArrivalModal
           visible={showArrivalModal && ownsArrival}
+          idleAdvice={idleAdvice}
+          onOpenIdleAdvisor={() => void Linking.openURL('wbidle://profile').catch(() => Alert.alert('Idle Advisor unavailable', 'You can still finish ending this shift.'))}
           onClose={() => { setShowArrivalModal(false); setJsaBlock(null); }}
           onConfirm={async (miles, reading, truckSwapped) => {
             if (!ownsArrival) return false;
