@@ -154,17 +154,6 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
   const [showStartModal, setShowStartModal] = useState(false);
   const [showEndModal, setShowEndModal] = useState(false);
   const [idleAdvice, setIdleAdvice] = useState<IdleAdvisorReturn | null>(null);
-  useEffect(() => {
-    setIdleAdvice(null);
-    const receive = (url: string | null) => {
-      if (!active || !url) return;
-      const parsed = parseIdleAdvisorReturn(url);
-      if (parsed) { setIdleAdvice(parsed); setShowEndModal(true); }
-    };
-    const listener = Linking.addEventListener('url', event => receive(event.url));
-    void Linking.getInitialURL().then(receive).catch(() => {});
-    return () => listener.remove();
-  }, [active, shiftStartTime, user?.driverId, user?.companyId]);
   const [showShiftUnavailableModal, setShowShiftUnavailableModal] = useState(false);
   const [returnBusy, setReturnBusy] = useState(false);
   const returnTapLatch = useRef(createReturnTapLatch());
@@ -182,6 +171,22 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
   const [jsaBlock, setJsaBlock] = useState<BlockedJsaClose | null>(null);
   const focused = useIsFocused();
   const ownsArrival = ownsArrivalDialog(focused, active, shiftAuthorityUi, arrivalRecord);
+  const idleRouteTarget = useRef<'arrival' | 'end' | 'none'>('none');
+  idleRouteTarget.current = arrivalRecord ? 'arrival' : returning ? 'none' : 'end';
+  useEffect(() => {
+    setIdleAdvice(null);
+    const receive = (url: string | null) => {
+      if (!active || !url) return;
+      const parsed = parseIdleAdvisorReturn(url);
+      if (!parsed) return;
+      setIdleAdvice(parsed);
+      if (idleRouteTarget.current === 'arrival') setShowArrivalModal(true);
+      if (idleRouteTarget.current === 'end') setShowEndModal(true);
+    };
+    const listener = Linking.addEventListener('url', event => receive(event.url));
+    void Linking.getInitialURL().then(receive).catch(() => {});
+    return () => listener.remove();
+  }, [active, shiftStartTime, user?.driverId, user?.companyId]);
   const markArrivedBusy = useRef(false);
 
   useEffect(() => {
