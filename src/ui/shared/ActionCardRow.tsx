@@ -32,6 +32,7 @@ import { getCurrentShiftId } from '@/core/services/shiftTracking';
 import { subscribeEtcNotice } from '@/core/services/etcStart/etcNoticeStore';
 import { runReturnTap, createReturnTapLatch, type ReturnStartResult } from '@/core/services/returnStart';
 import { jsaRecoveryLabel, type BlockedJsaClose } from '@/core/services/shiftJsaClose';
+import { parseIdleAdvisorReturn, type IdleAdvisorReturn } from '@/core/services/idleAdvisorLink';
 
 interface ActionCardRowProps {
   active: boolean;
@@ -152,6 +153,18 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
   const [dotColor, setDotColor] = useState('#34D399');
   const [showStartModal, setShowStartModal] = useState(false);
   const [showEndModal, setShowEndModal] = useState(false);
+  const [idleAdvice, setIdleAdvice] = useState<IdleAdvisorReturn | null>(null);
+  useEffect(() => {
+    setIdleAdvice(null);
+    const receive = (url: string | null) => {
+      if (!active || !url) return;
+      const parsed = parseIdleAdvisorReturn(url);
+      if (parsed) { setIdleAdvice(parsed); setShowEndModal(true); }
+    };
+    const listener = Linking.addEventListener('url', event => receive(event.url));
+    void Linking.getInitialURL().then(receive).catch(() => {});
+    return () => listener.remove();
+  }, [active, shiftStartTime, user?.driverId, user?.companyId]);
   const [showShiftUnavailableModal, setShowShiftUnavailableModal] = useState(false);
   const [returnBusy, setReturnBusy] = useState(false);
   const returnTapLatch = useRef(createReturnTapLatch());
@@ -732,6 +745,8 @@ export function ActionCardRow({ active, returning, returnStartTime, shiftStartTi
         busy={returnBusy}
         error={returnError}
         shiftStartTime={shiftStartTime}
+        idleAdvice={idleAdvice}
+        onOpenIdleAdvisor={() => void Linking.openURL('wbidle://profile').catch(() => Alert.alert('Idle Advisor unavailable', 'Install WellBuilt Idle Advisor to get a weather-based suggestion. You can still close this shift.'))}
       />
       <ShiftUnavailableModal
         visible={showShiftUnavailableModal && shiftAuthorityUi.kind === 'unavailable'}
